@@ -4,6 +4,7 @@ import Toast from "./Toast";
 import ScannerModal from "./ScannerModal";
 import { uploadContract, saveAnalysis } from "../services/api";
 import { saveContractToVault } from "../pages/ContractVault";
+import { isSupabaseConfigured, uploadContractFile } from "../services/supabase";
 
 const ACCEPTED_TYPES = ".pdf,.doc,.docx,.png,.jpg,.jpeg,.txt";
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
@@ -133,8 +134,19 @@ function UploadContract() {
     try {
       const result = await uploadContract(file);
       
-      // Save to cloud (MongoDB) for dashboard stats/recent - only if logged in
       const userInfo = JSON.parse(localStorage.getItem("userInfo") || "{}");
+
+      // 1. Save to Supabase Storage if configured and user is logged in
+      let storagePath = null;
+      if (isSupabaseConfigured() && userInfo.id) {
+        try {
+          storagePath = await uploadContractFile(file, userInfo.id);
+        } catch (storageErr) {
+          console.warn("Supabase file upload notice:", storageErr.message);
+        }
+      }
+
+      // 2. Save to cloud (MongoDB backend) if present
       if (userInfo.token) {
         try {
           await saveAnalysis(result);
@@ -147,7 +159,7 @@ function UploadContract() {
       setUploadProgress(100);
       setUploadStatusText("Analysis complete!");
       sessionStorage.setItem("legalease_analysis", JSON.stringify(result));
-      saveContractToVault(result);
+      saveContractToVault(result, storagePath);
       setSuccess(true);
       setTimeout(() => navigate("/analysis"), 1200);
     } catch (err) {

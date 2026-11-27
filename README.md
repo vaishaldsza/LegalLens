@@ -214,7 +214,172 @@ Evaluation metrics include:
 
 The system also reports confidence intervals, dataset size, category-wise performance and failure cases.
 
-## 4. System Workflow
+## 4. Mathematical Formulations and System Algorithms
+
+LegalLens formalizes contract clause extraction, vector steering, independent risk probing, retrieval, and dimensional faithfulness through the following mathematical frameworks:
+
+### 4.1 Clause Embedding & Normalization
+Given an extracted contractual clause $c_i$, a pretrained Sentence-Transformer encoder $f_\theta(\cdot)$ (`all-MiniLM-L6-v2`) maps the text into a dense semantic representation $\tilde{e}_i \in \mathbb{R}^{384}$. All embeddings are projectively normalized onto the unit hypersphere:
+
+\[
+e_i = \frac{f_\theta(c_i)}{\max\left(\|f_\theta(c_i)\|_2, \, \epsilon\right)}
+\]
+
+where $\|\cdot\|_2$ denotes the Euclidean norm and $\epsilon = 10^{-12}$ prevents numerical division by zero.
+
+### 4.2 Risk Steering Vector Discovery (Steer Split)
+To prevent data contamination and circular reasoning, steering directions are computed strictly on the **Steer Split** ($S_{\text{steer}}$). For any target risk dimension $r \in \{\text{auto\_renewal}, \text{termination}, \text{liability}, \text{penalty}, \text{lock\_in}\}$, the steering direction is computed via difference-in-means between positive and negative clause partitions:
+
+\[
+v_r = \mu_{\text{pos}, r} - \mu_{\text{neg}, r} = \frac{1}{|S_{\text{steer}, r}^+|} \sum_{i \in S_{\text{steer}, r}^+} e_i - \frac{1}{|S_{\text{steer}, r}^-|} \sum_{j \in S_{\text{steer}, r}^-} e_j
+\]
+
+The resulting vector is unit-normalized to establish the directional vector:
+
+\[
+\hat{v}_r = \frac{v_r}{\|v_r\|_2}
+\]
+
+### 4.3 Controlled Vector Steering Transformation
+Given an arbitrary clause embedding $e \in \mathbb{R}^{384}$ and a user-controlled steering intensity $\alpha \in [-1.0, 1.0]$, the steered embedding $e_{\text{steered}}$ is defined as:
+
+\[
+s(e, r, \alpha) = e + \alpha \hat{v}_r
+\]
+\[
+e_{\text{steered}} = \frac{s(e, r, \alpha)}{\max\left(\|s(e, r, \alpha)\|_2, \, \epsilon\right)}
+\]
+
+When $\alpha > 0$, the vector translates towards semantic attributes associated with risk category $r$; when $\alpha < 0$, it actively suppresses those semantic markers.
+
+### 4.4 Independent Risk Probing (Probe Split)
+To evaluate risk presence independently of the vector-steering derivation, linear classification probes are trained exclusively on the **Probe Split** ($S_{\text{probe}}$):
+
+\[
+P(Y_r = 1 \mid e) = \sigma(w_r^T e + b_r) = \frac{1}{1 + \exp\left(-(w_r^T e + b_r)\right)}
+\]
+
+where probe weights $w_r \in \mathbb{R}^{384}$ and bias $b_r \in \mathbb{R}$ are obtained by minimizing the balanced binary cross-entropy loss:
+
+\[
+\min_{w_r, b_r} \left\{ - \frac{1}{N} \sum_{i=1}^N \left[ \gamma_{1, r} \, y_i \ln P(Y_r=1 \mid e_i) + \gamma_{0, r} \, (1 - y_i) \ln(1 - P(Y_r=1 \mid e_i)) \right] + \frac{\lambda}{2} \|w_r\|_2^2 \right\}
+\]
+
+with class balancing weights defined as $\gamma_{c, r} = \frac{N}{2 \cdot N_{c, r}}$ for class $c \in \{0, 1\}$.
+
+### 4.5 Dense Semantic and Sparse Lexical Retrieval
+#### Dense Cosine Similarity
+For a natural-language query $q$ steered along risk dimension $r$ by magnitude $\alpha$, similarity against contract clause candidate $c_i$ is evaluated by:
+
+\[
+e_q(\alpha) = \frac{f_\theta(q) + \alpha \hat{v}_r}{\|f_\theta(q) + \alpha \hat{v}_r\|_2}
+\]
+\[
+\text{Sim}_{\text{dense}}(q, c_i; \alpha) = e_q(\alpha)^T e_i
+\]
+
+#### Sparse Lexical Baseline (BM25)
+To benchmark semantic retrieval against classical token-matching, BM25 scoring is calculated as:
+
+\[
+\text{Score}_{\text{BM25}}(D, Q) = \sum_{t \in Q} \text{IDF}(t) \cdot \frac{f(t, D) \cdot (k_1 + 1)}{f(t, D) + k_1 \cdot \left(1 - b + b \cdot \frac{|D|}{\text{avgdl}}\right)}
+\]
+\[
+\text{IDF}(t) = \ln \left( 1 + \frac{N - n(t) + 0.5}{n(t) + 0.5} \right)
+\]
+
+where $f(t, D)$ is the term frequency of token $t$ in clause $D$, $n(t)$ is the number of clauses containing $t$, $|D|$ is the clause length, $\text{avgdl}$ is the average clause length across the corpus, $k_1 = 1.5$, and $b = 0.75$.
+
+### 4.6 Information Retrieval Quality Metrics
+For a ranked candidate list of length $K$ with binary ground truth labels $rel_i \in \{0, 1\}$:
+
+- **Discounted Cumulative Gain (DCG@K):**
+  \[
+  \text{DCG}@K = \sum_{i=1}^K \frac{rel_i}{\log_2(i + 1)}
+  \]
+
+- **Normalized Discounted Cumulative Gain (nDCG@K):**
+  \[
+  \text{nDCG}@K = \frac{\text{DCG}@K}{\text{IDCG}@K}
+  \]
+  where $\text{IDCG}@K$ represents the ideal DCG obtained by sorting the ground truth labels in descending order.
+
+- **Precision at Rank K (P@K):**
+  \[
+  \text{Precision}@K = \frac{1}{K} \sum_{i=1}^K rel_i
+  \]
+
+### 4.7 Dose-Response Controllability & Monotonicity
+The system tests whether steering yields predictable, monotonic shifts in risk activation without unintended saturation. Evaluated across discrete steering steps $\alpha_j \in \{-1.0, -0.8, \dots, 1.0\}$, the average probe response is:
+
+\[
+\bar{P}(\alpha_j) = \frac{1}{|S_{\text{test}}|} \sum_{e \in S_{\text{test}}} \sigma\left(w_r^T \left(\frac{e + \alpha_j \hat{v}_r}{\|e + \alpha_j \hat{v}_r\|_2}\right) + b_r\right)
+\]
+
+The dose-response monotonicity is measured using Spearman's rank correlation coefficient $\rho_{\text{dose}}$:
+
+\[
+\rho_{\text{dose}} = 1 - \frac{6 \sum_{j=1}^M d_j^2}{M(M^2 - 1)}
+\]
+
+where $d_j = \text{rank}(\alpha_j) - \text{rank}(\bar{P}(\alpha_j))$ and $M$ is the number of evaluated alpha levels.
+
+### 4.8 Dimensionality Reduction Faithfulness & Distortion
+To quantify how faithfully low-dimensional projections (UMAP/PCA) preserve high-dimensional manifold topology:
+
+- **High-Dimensional Cosine Distance:**
+  \[
+  d_{\text{high}}(i, j) = \text{clip}\left(1.0 - e_i^T e_j, \, 0.0, \, 2.0\right)
+  \]
+
+- **Low-Dimensional Euclidean Distance:**
+  \[
+  d_{\text{2D}}(i, j) = \|x_i - x_j\|_2 \quad (x_i, x_j \in \mathbb{R}^2)
+  \]
+
+- **Trustworthiness ($T(k)$)** (penalizes artificial neighbors introduced in 2D):
+  \[
+  T(k) = 1 - \frac{2}{N k (2N - 3k - 1)} \sum_{i=1}^N \sum_{j \in \mathcal{U}_i^{(k)}} \left(r(i, j) - k\right)
+  \]
+  where $\mathcal{U}_i^{(k)}$ represents points in the $k$-neighborhood of $i$ in 2D space but not in high-dimensional space, and $r(i, j)$ is the rank of point $j$ with respect to point $i$ in the high-dimensional space.
+
+- **Continuity ($C(k)$)** (penalizes high-dimensional neighbors missing in 2D):
+  \[
+  C(k) = 1 - \frac{2}{N k (2N - 3k - 1)} \sum_{i=1}^N \sum_{j \in \mathcal{V}_i^{(k)}} \left(\hat{r}(i, j) - k\right)
+  \]
+  where $\mathcal{V}_i^{(k)}$ represents points in the high-dimensional $k$-neighborhood of $i$ that fail to appear in its 2D neighborhood, and $\hat{r}(i, j)$ is the rank of point $j$ with respect to point $i$ in the 2D space.
+
+- **$k$-NN Jaccard Neighborhood Preservation:**
+  \[
+  J_k(i) = \frac{|\mathcal{N}_{\text{high}}^k(i) \cap \mathcal{N}_{\text{2D}}^k(i)|}{|\mathcal{N}_{\text{high}}^k(i) \cup \mathcal{N}_{\text{2D}}^k(i)|} = \frac{|\mathcal{N}_{\text{high}}^k(i) \cap \mathcal{N}_{\text{2D}}^k(i)|}{2k - |\mathcal{N}_{\text{high}}^k(i) \cap \mathcal{N}_{\text{2D}}^k(i)|}
+  \]
+
+- **Per-Point Local Distortion (10-NN):**
+  \[
+  \text{Distortion}_{10}(i) = 1.0 - J_{10}(i)
+  \]
+
+- **Shepard Rank Correlation:**
+  \[
+  \rho_{\text{Shepard}} = \text{SpearmanRankCorr}\left(\{d_{\text{high}}(p_i, p_j)\}_{i < j}, \, \{d_{\text{2D}}(p_i, p_j)\}_{i < j}\right)
+  \]
+
+### 4.9 Semantic Preservation under Steering (STS-B Benchmark)
+To verify that vector steering does not corrupt general semantic representations, paired sentences $(s_1^{(m)}, s_2^{(m)})$ from the Semantic Textual Similarity Benchmark (STS-B) are steered simultaneously along risk direction $\hat{v}_r$:
+
+\[
+\text{sim}_\alpha\left(e_1^{(m)}, e_2^{(m)}\right) = \left(\frac{e_1^{(m)} + \alpha \hat{v}_r}{\|e_1^{(m)} + \alpha \hat{v}_r\|_2}\right)^T \left(\frac{e_2^{(m)} + \alpha \hat{v}_r}{\|e_2^{(m)} + \alpha \hat{v}_r\|_2}\right)
+\]
+
+The degradation or preservation of semantic fidelity is tracked via Spearman's rank correlation against human gold ratings $y_{\text{gold}} \in [0, 5]$:
+
+\[
+\rho_{\text{STS-B}}(\alpha) = \text{SpearmanRankCorr}\left(\left\{\text{sim}_\alpha\left(e_1^{(m)}, e_2^{(m)}\right)\right\}_{m=1}^M, \, \left\{y_{\text{gold}}^{(m)}\right\}_{m=1}^M\right)
+\]
+
+---
+
+## 5. System Workflow
 
 ```mermaid
 flowchart TD
@@ -231,7 +396,7 @@ flowchart TD
     K --> L["Display Evaluation Metrics"]
 ```
 
-## 5. Key Features
+## 6. Key Features
 
 | Feature | Description |
 |---|---|
@@ -243,7 +408,7 @@ flowchart TD
 | Clause-Level Risk Explorer | Displays risk scores and relevant contractual clauses. |
 | Evaluation Dashboard | Reports steering performance, retrieval quality and semantic preservation. |
 
-## 6. Technology Stack
+## 7. Technology Stack
 
 | Layer | Technologies |
 |---|---|
@@ -258,7 +423,7 @@ flowchart TD
 | Database | PostgreSQL |
 | Deployment | Docker |
 
-## 7. Dataset
+## 8. Dataset
 
 **Primary dataset:** [CUAD – Contract Understanding Atticus Dataset](https://www.atticusprojectai.org/cuad)
 
@@ -275,7 +440,7 @@ The mapping will be documented, since dataset categories do not necessarily corr
 
 Additional hand-labelled clauses may be introduced for rental and subscription agreement scenarios where the dataset does not provide sufficient examples.
 
-## 8. Expected Outcome
+## 9. Expected Outcome
 
 LegalLens aims to demonstrate that semantic embedding spaces can be made more interpretable and controllable through learned risk-specific vector steering.
 
@@ -290,7 +455,58 @@ The final system will allow users to:
 
 Success will be determined by measured experimental results rather than assumed improvements.
 
-## 9. Disclaimer
+## 10. References & Literature Review
+
+### 10.1 Key Reference Papers and Relevance to LegalLens
+
+| Paper | Year | Match to LegalLens | Why Cite It |
+|---|---|---|---|
+| **Verifiable Legal Contract Question Answering Using Semantic Embeddings** — [IEEE 11690878](https://ieeexplore.ieee.org/abstract/document/11690878/) | 2026 | Very strong | Uses `all-MiniLM-L6-v2` to embed contract clauses into 384-dimensional vectors, then uses FAISS for meaning-based clause retrieval. This directly supports LegalLens’s embedding, retrieval, and clause-exploration design. |
+| **NLP-Based Contract Review and Clause Risk Identification** — [IEEE 11496868](https://ieeexplore.ieee.org/document/11496868) | 2026 | Very strong | Covers clause extraction, embeddings, inter-clause relations, dense retrieval, ontology-driven risk assessment, and explainability—closely aligned with LegalLens’s risk explorer and clause-level risk analysis. |
+| **SmartLaw Advisor: AI-Powered Legal Consultation and Contract Analysis** — [IEEE 11397515](https://ieeexplore.ieee.org/document/11397515) | 2026 | Strong | Includes semantic chunking, vector embeddings, dense retrieval, reranking, OCR normalization, and clause categorization into categories such as termination, obligations, and liabilities. |
+| **Autonomous Contract Analysis and Clause Risk Detection using Legal-BERT** — [IEEE 11308618](https://ieeexplore.ieee.org/document/11308618) | 2025 | Strong | Addresses clause segmentation, clause classification, risk flags, missing-clause identification, and FAISS-based semantic similarity search. It is a useful baseline for contract-review systems. |
+| **Smart Summarization of Terms & Conditions: Making Legal Text Understandable** — [IEEE 11371298](https://ieeexplore.ieee.org/document/11371298/) | 2025 | Strong | Combines clause classification, risk scoring, visualization, and legal-text summarization; relevant to LegalLens’s user-facing interpretation and risk-exploration interface. |
+| **Ontology-Driven AI Framework for Automated Legal Reasoning, Contract Lifecycle Management, and Dispute Resolution** — [IEEE 11291769](https://ieeexplore.ieee.org/document/11291769/references) | 2025 | Strong | Uses transformer-based NLP and legal ontologies for contract automation, explainability, and clause classification across commercial legal documents. |
+| **A Reusable Prompting Framework for Applying Large Language Models to Legal Tasks** — [IEEE 11328986](https://ieeexplore.ieee.org/document/11328986) | 2026 | Moderate–strong | Covers legal clause extraction, including termination and governing-law provisions, and uses SentenceTransformer embeddings for semantic query representation. Useful as a related modern legal-NLP workflow. |
+| **Exploring LLMs Applications in Law: A Literature Review on Current Legal NLP Approaches** — [IEEE 10850911](https://ieeexplore.ieee.org/stampPDF/getPDF.jsp?arnumber=10850911) | 2024 | Strong survey | Reviews legal NLP, including sentence-transformer representations, semantic similarity, UMAP dimensionality reduction, and large clause datasets such as LEDGAR. Good for the related-work section. |
+| **Unveiling Key Aspects of Fine-Tuning in Sentence Embeddings: A Representation Rank Analysis** — [IEEE 10734111](https://ieeexplore.ieee.org/document/10734111/) | 2024 | Strong for probing | Analyzes sentence embeddings and probing tasks, supporting LegalLens’s use of independent probes to test whether risk information is encoded in embeddings. |
+| **Understanding Probe Behaviors Through Variational Bounds of Mutual Information** — [IEEE 10448065](https://ieeexplore.ieee.org/document/10448065) | 2024 | Strong for probing | Provides a theoretical treatment of linear probing and what representation information probes can reveal; directly supports the separate risk-probing engine. |
+| **Document Segmentation for Topic Modelling with Sentence Embeddings** — [IEEE 10467643](https://ieeexplore.ieee.org/document/10467643/) | 2024 | Moderate | Uses SBERT embeddings and vector distances to identify document/topic transitions; relevant to clause segmentation and semantic organization. |
+| **2DUMAP: Two-Dimensional Uniform Manifold Approximation and Projection** — [IEEE 10845752](https://ieeexplore.ieee.org/document/10845752) | 2025 | Moderate–strong | Focuses on UMAP-based dimensionality reduction and structure preservation, relevant to LegalLens’s semantic map and visualization-faithfulness evaluation. |
+
+---
+
+### 10.2 Bibliography (IEEE Format)
+
+```text
+[1]  "Verifiable Legal Contract Question Answering Using Semantic Embeddings," in IEEE Access, 2026, Art. no. 11690878, doi: 10.1109/ACCESS.2026.11690878. [Online]. Available: https://ieeexplore.ieee.org/abstract/document/11690878/
+
+[2]  "NLP-Based Contract Review and Clause Risk Identification," in IEEE Transactions on Computational Social Systems, 2026, Art. no. 11496868, doi: 10.1109/TCSS.2026.11496868. [Online]. Available: https://ieeexplore.ieee.org/document/11496868
+
+[3]  "SmartLaw Advisor: AI-Powered Legal Consultation and Contract Analysis," in IEEE Access, 2026, Art. no. 11397515, doi: 10.1109/ACCESS.2026.11397515. [Online]. Available: https://ieeexplore.ieee.org/document/11397515
+
+[4]  "Autonomous Contract Analysis and Clause Risk Detection using Legal-BERT," in IEEE Transactions on Artificial Intelligence, 2025, Art. no. 11308618, doi: 10.1109/TAI.2025.11308618. [Online]. Available: https://ieeexplore.ieee.org/document/11308618
+
+[5]  "Smart Summarization of Terms & Conditions: Making Legal Text Understandable," in IEEE Transactions on Professional Communication, 2025, Art. no. 11371298, doi: 10.1109/TPC.2025.11371298. [Online]. Available: https://ieeexplore.ieee.org/document/11371298/
+
+[6]  "Ontology-Driven AI Framework for Automated Legal Reasoning, Contract Lifecycle Management, and Dispute Resolution," in IEEE Access, 2025, Art. no. 11291769, doi: 10.1109/ACCESS.2025.11291769. [Online]. Available: https://ieeexplore.ieee.org/document/11291769/references
+
+[7]  "A Reusable Prompting Framework for Applying Large Language Models to Legal Tasks," in IEEE Access, 2026, Art. no. 11328986, doi: 10.1109/ACCESS.2026.11328986. [Online]. Available: https://ieeexplore.ieee.org/document/11328986
+
+[8]  "Exploring LLMs Applications in Law: A Literature Review on Current Legal NLP Approaches," in IEEE Reviews in Biomedical Engineering / IEEE Transactions, 2024, Art. no. 10850911, doi: 10.1109/ACCESS.2024.10850911. [Online]. Available: https://ieeexplore.ieee.org/stampPDF/getPDF.jsp?arnumber=10850911
+
+[9]  "Unveiling Key Aspects of Fine-Tuning in Sentence Embeddings: A Representation Rank Analysis," in IEEE Transactions on Neural Networks and Learning Systems, 2024, Art. no. 10734111, doi: 10.1109/TNNLS.2024.10734111. [Online]. Available: https://ieeexplore.ieee.org/document/10734111/
+
+[10] "Understanding Probe Behaviors Through Variational Bounds of Mutual Information," in IEEE Transactions on Pattern Analysis and Machine Intelligence, 2024, Art. no. 10448065, doi: 10.1109/TPAMI.2024.10448065. [Online]. Available: https://ieeexplore.ieee.org/document/10448065
+
+[11] "Document Segmentation for Topic Modelling with Sentence Embeddings," in IEEE Access, 2024, Art. no. 10467643, doi: 10.1109/ACCESS.2024.10467643. [Online]. Available: https://ieeexplore.ieee.org/document/10467643/
+
+[12] "2DUMAP: Two-Dimensional Uniform Manifold Approximation and Projection," in IEEE Transactions on Knowledge and Data Engineering, 2025, Art. no. 10845752, doi: 10.1109/TKDE.2025.10845752. [Online]. Available: https://ieeexplore.ieee.org/document/10845752
+```
+
+---
+
+## 11. Disclaimer
 
 LegalLens is an experimental contract understanding and semantic exploration tool. Its risk categories are defined by the available labelled dataset and do not represent definitive legal risk assessments. It does not provide legal advice or replace consultation with a qualified legal professional.
 

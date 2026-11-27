@@ -19,7 +19,7 @@ def get_mock_map(method: str = "pca"):
         snippet = f"Clause {i}: The parties agree to terms governed under section {i+1} with standard mutual covenants."
         labels = {r["id"]: int(rng.random() < 0.2) for r in RISKS_METADATA}
         points.append({
-            "id": i, "x": round(rng.gauss(0, 1), 4), "y": round(rng.gauss(0, 1), 4),
+            "id": i, "x": round(rng.gauss(0, 1), 4), "y": round(rng.gauss(0, 1), 4), "z": round(rng.gauss(0, 1), 4),
             "contract": c_name, "snippet": snippet, "labels": labels, "distortion": round(rng.random(), 4),
         })
     return {"points": points, "method": method, "method_used": method, "method_note": None, "mock": True, "mock_notice": MOCK_NOTICE}
@@ -54,8 +54,8 @@ def get_mock_search(query: str, steer: dict, k: int = 10, method: str = "pca"):
 
     return {
         "original": orig_items, "steered": steered_items,
-        "query_point_before": [round(rng.gauss(0, 0.5), 4), round(rng.gauss(0, 0.5), 4)],
-        "query_point_after": [round(rng.gauss(0, 0.5) + 0.3 * total_alpha, 4), round(rng.gauss(0, 0.5), 4)],
+        "query_point_before": [round(rng.gauss(0, 0.5), 4), round(rng.gauss(0, 0.5), 4), round(rng.gauss(0, 0.5), 4)],
+        "query_point_after": [round(rng.gauss(0, 0.5) + 0.3 * total_alpha, 4), round(rng.gauss(0, 0.5), 4), round(rng.gauss(0, 0.5) + 0.2 * total_alpha, 4)],
         "lost": lost, "gained": gained, "overlap_at_k": round(overlap, 4),
         "warning": warning, "method_used": method, "method_note": None,
         "mock": True, "mock_notice": MOCK_NOTICE,

@@ -22,12 +22,13 @@ STATE = {
 
 def compute_distortion(embs, pts_2d):
     import numpy as np
+    pts = pts_2d[:, :2] if (pts_2d.ndim == 2 and pts_2d.shape[1] >= 2) else pts_2d
     sims = embs @ embs.T
     np.fill_diagonal(sims, -np.inf)
     nn_high = np.argsort(-sims, axis=1)[:, :10]
 
-    sq = np.sum(pts_2d ** 2, axis=1, keepdims=True)
-    d2 = np.maximum(sq + sq.T - 2.0 * (pts_2d @ pts_2d.T), 0.0)
+    sq = np.sum(pts ** 2, axis=1, keepdims=True)
+    d2 = np.maximum(sq + sq.T - 2.0 * (pts @ pts.T), 0.0)
     np.fill_diagonal(d2, np.inf)
     nn_2d = np.argsort(d2, axis=1)[:, :10]
 
@@ -76,7 +77,7 @@ def load_real_artifacts():
         directions = np.load(p_map["directions.npy"], allow_pickle=True).item()
         probes = joblib.load(p_map["results/probes.joblib"])
 
-        pca = PCA(n_components=2, random_state=0)
+        pca = PCA(n_components=3, random_state=0)
         STATE["projectors"]["pca"] = pca
         pts_pca = pca.fit_transform(embs)
         STATE["points_2d"]["pca"] = pts_pca
@@ -84,7 +85,7 @@ def load_real_artifacts():
 
         try:
             import umap
-            umap_p = umap.UMAP(n_components=2, n_neighbors=15, random_state=0)
+            umap_p = umap.UMAP(n_components=3, n_neighbors=15, random_state=0)
             STATE["projectors"]["umap"] = umap_p
             pts_umap = umap_p.fit_transform(embs)
             STATE["points_2d"]["umap"] = pts_umap
@@ -156,6 +157,7 @@ def get_map(method: str = Query("pca", pattern="^(pca|umap)$")):
     risk_cols = [r["id"] for r in RISKS_METADATA]
     points = [{
         "id": i, "x": round(float(pts[i, 0]), 4), "y": round(float(pts[i, 1]), 4),
+        "z": round(float(pts[i, 2]), 4) if pts.shape[1] >= 3 else 0.0,
         "contract": str(row["contract"]), "snippet": str(row["text"])[:200],
         "labels": {r: int(row[r]) for r in risk_cols if r in row},
         "distortion": round(float(dist[i]), 4) if dist is not None else None,

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { GoogleLogin } from '@react-oauth/google';
 import { jwtDecode } from "jwt-decode";
+import { signInWithEmail, isSupabaseConfigured } from "../services/supabase";
 
 function SignIn() {
   const navigate = useNavigate();
@@ -18,6 +19,30 @@ function SignIn() {
     e.preventDefault();
     setError("");
     setLoading(true);
+
+    // 1. Try Supabase Auth if configured
+    if (isSupabaseConfigured()) {
+      try {
+        const data = await signInWithEmail(formData.email, formData.password);
+        if (data?.user) {
+          const userObj = {
+            id: data.user.id,
+            email: data.user.email,
+            name: data.user.user_metadata?.full_name || data.user.email?.split("@")[0] || "User",
+            token: data.session?.access_token || "",
+          };
+          localStorage.setItem("userInfo", JSON.stringify(userObj));
+          navigate("/dashboard");
+          return;
+        }
+      } catch (sbErr) {
+        setError(sbErr.message || "Invalid credentials with Supabase");
+        setLoading(false);
+        return;
+      }
+    }
+
+    // 2. Fallback to custom backend auth
     const AUTH_URL = import.meta.env.VITE_AUTH_API_URL || "http://localhost:5000";
     try {
       const response = await fetch(`${AUTH_URL}/api/auth/login`, {
@@ -33,7 +58,7 @@ function SignIn() {
         setError(data.message || "Invalid credentials");
       }
     } catch (err) {
-      setError("Unable to connect to the authentication server. Please ensure the backend is running.");
+      setError("Unable to connect to authentication server. Configure Supabase in .env or run local auth server.");
     } finally {
       setLoading(false);
     }

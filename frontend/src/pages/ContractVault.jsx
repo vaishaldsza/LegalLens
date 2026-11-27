@@ -1,5 +1,11 @@
 import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import {
+  isSupabaseConfigured,
+  fetchUserContracts,
+  deleteContractFromSupabase,
+  saveContractToSupabase,
+} from "../services/supabase";
 
 /* ─── storage helpers ─────────────────────────────────────────── */
 const getVaultKey = () => {
@@ -7,7 +13,7 @@ const getVaultKey = () => {
   return userInfo.id ? `legalease_vault_${userInfo.id}` : "legalease_vault_guest";
 };
 
-export function saveContractToVault(analysisData) {
+export function saveContractToVault(analysisData, storagePath = null) {
   const vaultKey = getVaultKey();
   try {
     const existing = JSON.parse(localStorage.getItem(vaultKey) || "[]");
@@ -20,11 +26,20 @@ export function saveContractToVault(analysisData) {
       warnings:  analysisData.warning_count   ?? analysisData.clauses?.filter(c => c.risk_level === "warning").length ?? 0,
       traps:     analysisData.trap_chains?.length ?? 0,
       analyzedAt: new Date().toISOString(),
+      storagePath: storagePath,
       data:      analysisData,             // full result for re-view
     };
     const deduped = existing.filter(e => e.filename !== entry.filename);
     const updated = [entry, ...deduped].slice(0, 50); 
     localStorage.setItem(vaultKey, JSON.stringify(updated));
+
+    // Async sync to Supabase if configured and logged in
+    if (isSupabaseConfigured()) {
+      saveContractToSupabase(analysisData, storagePath).catch((err) => {
+        console.warn("Supabase contract sync notice:", err.message);
+      });
+    }
+
     return entry.id;
   } catch (_) {}
 }
@@ -68,7 +83,31 @@ function ContractVault() {
   const [filter,    setFilter]    = useState("all");  // all | safe | moderate | high
 
   useEffect(() => {
+    // 1. Initial immediate load from local storage
     setContracts(loadVault());
+
+    // 2. If Supabase is configured, sync cloud records
+    if (isSupabaseConfigured()) {
+      fetchUserContracts()
+        .then((cloudRecords) => {
+          if (cloudRecords && cloudRecords.length > 0) {
+            const mapped = cloudRecords.map((c) => ({
+              id: c.id,
+              filename: c.filename,
+              score: Number(c.overall_score || 0),
+              riskLabel: c.risk_label || "Unknown",
+              highRisk: c.high_risk_count || 0,
+              warnings: c.warning_count || 0,
+              traps: c.traps_count || 0,
+              analyzedAt: c.analyzed_at,
+              storagePath: c.storage_path,
+              data: c.analysis_data || {},
+            }));
+            setContracts(mapped);
+          }
+        })
+        .catch((err) => console.warn("Supabase fetch notice:", err.message));
+    }
   }, []);
 
   const filtered = contracts.filter(c => {
@@ -87,9 +126,16 @@ function ContractVault() {
     navigate("/analysis");
   };
 
-  const handleDelete = (id) => {
+  const handleDelete = async (id, storagePath) => {
     deleteFromVault(id);
-    setContracts(loadVault());
+    if (isSupabaseConfigured()) {
+      try {
+        await deleteContractFromSupabase(id, storagePath);
+      } catch (err) {
+        console.error("Failed to delete from Supabase:", err);
+      }
+    }
+    setContracts((prev) => prev.filter((c) => c.id !== id));
   };
 
   return (
@@ -217,7 +263,7 @@ function ContractVault() {
                     Compare
                   </Link>
                   <button
-                    onClick={() => handleDelete(entry.id)}
+                    onClick={() => handleDelete(entry.id, entry.storagePath)}
                     className="p-2 text-slate-300 hover:text-rose-500 hover:bg-rose-50 rounded-xl transition-all"
                     title="Delete from vault"
                   >
