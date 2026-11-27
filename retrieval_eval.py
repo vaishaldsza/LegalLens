@@ -1,3 +1,4 @@
+# Queries are label-aligned paraphrases; CIs reflect contract sampling only, not query variation.
 import json
 import re
 from pathlib import Path
@@ -56,7 +57,7 @@ def calc_metrics(scores, y_true, k=10):
     rel = y_true[ranked]
     dcg = float(np.sum(rel / np.log2(np.arange(2, k + 2))))
     idcg = float(np.sum(np.sort(y_true)[::-1][:k] / np.log2(np.arange(2, k + 2))))
-    return float(np.mean(rel)), ((dcg / idcg) if idcg > 0 else 0.0)
+    return float(np.mean(rel)), ((dcg / idcg) if idcg > 0 else np.nan)
 
 
 def main():
@@ -97,53 +98,124 @@ def main():
         bm25_ndcg = float(np.mean([calc_metrics(bm25.score(q), y_true, K)[1] for q in QUERIES[r]]))
 
         # Exp 1: Specific queries vs alpha (steered, random control, contract bootstrap)
-        s_ndcgs, r_means, r_maxs, ci_lows, ci_highs = [], [], [], [], []
+        s_ndcgs, r_means, r_maxs, ci_lows, ci_highs, n_valid_reps = [], [], [], [], [], []
         for a in ALPHAS:
             s_q = normalize(q_embs + a * v_r)
             s_scores = [s_q[i] @ corpus_embs.T for i in range(len(s_q))]
             s_ndcgs.append(float(np.mean([calc_metrics(s, y_true, K)[1] for s in s_scores])))
 
-            # Bootstrap 95% CI over test contracts
+            # Bootstrap 95% CI over test contracts (skip if idcg == 0)
             boot_ndcgs = []
             for _ in range(N_BOOTSTRAP):
                 rows = np.concatenate([c2rows[c] for c in rng.choice(len(uniq_c), size=len(uniq_c), replace=True)])
                 boot_y = y_true[rows]
                 idcg = float(np.sum(np.sort(boot_y)[::-1][:K] / np.log2(np.arange(2, K + 2))))
-                boot_ndcgs.append(0.0 if idcg == 0 else float(np.mean([np.sum(boot_y[np.argsort(-s[rows])[:K]] / np.log2(np.arange(2, K + 2))) / idcg for s in s_scores])))
-            ci_l, ci_h = np.percentile(boot_ndcgs, [2.5, 97.5])
+                if idcg == 0: continue
+                boot_ndcgs.append(float(np.mean([np.sum(boot_y[np.argsort(-s[rows])[:K]] / np.log2(np.arange(2, K + 2))) / idcg for s in s_scores])))
+
+            n_valid = len(boot_ndcgs)
+            n_valid_reps.append(n_valid)
+            if n_valid < 150:
+                print(f"WARNING: Risk '{r}' (alpha={a}) has only {n_valid}/200 valid bootstrap replicates (< 150)")
+            ci_l, ci_h = np.percentile(boot_ndcgs, [2.5, 97.5]) if n_valid > 0 else (np.nan, np.nan)
             ci_lows.append(ci_l); ci_highs.append(ci_h)
 
             r_m = [float(np.mean([calc_metrics(normalize(q_embs + a * rv)[i] @ corpus_embs.T, y_true, K)[1] for i in range(len(q_embs))])) for rv in rand_vecs]
             r_means.append(float(np.mean(r_m))); r_maxs.append(float(np.max(r_m)))
 
-        exp1_res[r] = {"alphas": ALPHAS, "steered_ndcg": s_ndcgs, "ci_95": list(zip(ci_lows, ci_highs)), "bm25_ndcg": bm25_ndcg, "rand_mean": r_means, "rand_max": r_maxs}
+        exp1_res[r] = {
+            "alphas": ALPHAS, "steered_ndcg": s_ndcgs, "ci_95": list(zip(ci_lows, ci_highs)),
+            "bm25_ndcg": bm25_ndcg, "rand_mean": r_means, "rand_max": r_maxs,
+            "n_valid_bootstrap_resamples": n_valid_reps,
+        }
 
+        # Exp 2: Vague query steered toward risk r vs alpha + bootstrap CIs
+        v_steered_ndcg, v_steered_p10 = [], []
+        v_rand_ndcg_mean, v_rand_p10_mean = [], []
+        v_ci_ndcg, v_ci_p10, v_rand_ci_ndcg, v_rand_ci_p10, v_valid_reps = [], [], [], [], []
+
+        for a in ALPHAS:
+            v_q = normalize(q_vague_emb + a * v_r)
+            v_score = v_q @ corpus_embs.T
+            p10, ndcg10 = calc_metrics(v_score, y_true, K)
+            v_steered_p10.append(p10); v_steered_ndcg.append(ndcg10)
+
+            rv_scores = [normalize(q_vague_emb + a * rv) @ corpus_embs.T for rv in rand_vecs]
+            rv_metrics = [calc_metrics(sc, y_true, K) for sc in rv_scores]
+            v_rand_p10_mean.append(float(np.mean([m[0] for m in rv_metrics])))
+            v_rand_ndcg_mean.append(float(np.mean([m[1] for m in rv_metrics])))
+
+            # Bootstrap for vague query
+            boot_v_ndcg, boot_v_p10 = [], []
+            boot_rv_ndcg, boot_rv_p10 = [], []
+            for _ in range(N_BOOTSTRAP):
+                rows = np.concatenate([c2rows[c] for c in rng.choice(len(uniq_c), size=len(uniq_c), replace=True)])
+                boot_y = y_true[rows]
+                idcg = float(np.sum(np.sort(boot_y)[::-1][:K] / np.log2(np.arange(2, K + 2))))
+                if idcg == 0: continue
+                rel_v = boot_y[np.argsort(-v_score[rows])[:K]]
+                boot_v_p10.append(float(np.mean(rel_v)))
+                boot_v_ndcg.append(float(np.sum(rel_v / np.log2(np.arange(2, K + 2))) / idcg))
+
+                rep_r_p10, rep_r_ndcg = [], []
+                for sc in rv_scores:
+                    rel_rv = boot_y[np.argsort(-sc[rows])[:K]]
+                    rep_r_p10.append(np.mean(rel_rv))
+                    rep_r_ndcg.append(np.sum(rel_rv / np.log2(np.arange(2, K + 2))) / idcg)
+                boot_rv_p10.append(float(np.mean(rep_r_p10)))
+                boot_rv_ndcg.append(float(np.mean(rep_r_ndcg)))
+
+            n_v_valid = len(boot_v_ndcg)
+            v_valid_reps.append(n_v_valid)
+            if n_v_valid < 150:
+                print(f"WARNING: Vague query risk '{r}' (alpha={a}) has only {n_v_valid}/200 valid replicates (< 150)")
+
+            v_ci_ndcg.append([round(float(x), 4) for x in np.percentile(boot_v_ndcg, [2.5, 97.5])] if n_v_valid > 0 else [np.nan, np.nan])
+            v_ci_p10.append([round(float(x), 4) for x in np.percentile(boot_v_p10, [2.5, 97.5])] if n_v_valid > 0 else [np.nan, np.nan])
+            v_rand_ci_ndcg.append([round(float(x), 4) for x in np.percentile(boot_rv_ndcg, [2.5, 97.5])] if n_v_valid > 0 else [np.nan, np.nan])
+            v_rand_ci_p10.append([round(float(x), 4) for x in np.percentile(boot_rv_p10, [2.5, 97.5])] if n_v_valid > 0 else [np.nan, np.nan])
+
+        exp2_res[r] = {
+            "vague_steered_ndcg": v_steered_ndcg, "vague_steered_p10": v_steered_p10,
+            "vague_rand_mean_ndcg": v_rand_ndcg_mean, "vague_rand_mean_p10": v_rand_p10_mean,
+            "ci_95": {
+                "steered_ndcg": v_ci_ndcg, "steered_p10": v_ci_p10,
+                "rand_ndcg": v_rand_ci_ndcg, "rand_p10": v_rand_ci_p10,
+            },
+            "n_valid_bootstrap_resamples": v_valid_reps,
+        }
+
+        # Plot curves (Exp 1 and Exp 2 learned steering with CI band)
         ax = axes[idx]
-        ax.plot(ALPHAS, s_ndcgs, "b-o", label="Steered")
-        ax.fill_between(ALPHAS, ci_lows, ci_highs, color="blue", alpha=0.2, label="95% CI")
+        ax.plot(ALPHAS, s_ndcgs, "b-o", label="Specific Steered")
+        ax.fill_between(ALPHAS, ci_lows, ci_highs, color="blue", alpha=0.2, label="Specific 95% CI")
         ax.plot(ALPHAS, r_means, "k--", label="Random Mean")
         ax.fill_between(ALPHAS, r_means, r_maxs, color="gray", alpha=0.2, label="Random Max")
         ax.axhline(bm25_ndcg, color="red", linestyle=":", label=f"BM25 ({bm25_ndcg:.3f})")
-        ax.set(title=r, xlabel="alpha", ylabel="nDCG@10" if idx == 0 else ""); ax.legend(fontsize=7)
 
-        # Exp 2: Vague query steered toward risk r vs alpha
-        v_steered = [calc_metrics(normalize(q_vague_emb + a * v_r) @ corpus_embs.T, y_true, K)[1] for a in ALPHAS]
-        v_rand = [float(np.mean([calc_metrics(normalize(q_vague_emb + a * rv) @ corpus_embs.T, y_true, K)[1] for rv in rand_vecs])) for a in ALPHAS]
-        exp2_res[r] = {"vague_steered_ndcg": v_steered, "vague_rand_mean": v_rand}
+        v_ci_l = [c[0] for c in v_ci_ndcg]
+        v_ci_h = [c[1] for c in v_ci_ndcg]
+        ax.plot(ALPHAS, v_steered_ndcg, "g-s", label="Vague Steered")
+        ax.fill_between(ALPHAS, v_ci_l, v_ci_h, color="green", alpha=0.15, label="Vague 95% CI")
+        ax.set(title=r, xlabel="alpha", ylabel="nDCG@10" if idx == 0 else ""); ax.legend(fontsize=6)
 
-        summary_rows.append({"Risk": r, "BM25 nDCG": round(bm25_ndcg, 4), "Unsteered (a=0)": round(s_ndcgs[0], 4), "Steered (a=1)": round(s_ndcgs[-1], 4), "Rand (a=1)": round(r_means[-1], 4), "Vague (a=1)": round(v_steered[-1], 4)})
+        summary_rows.append({"Risk": r, "BM25 nDCG": round(bm25_ndcg, 4), "Unsteered (a=0)": round(s_ndcgs[0], 4), "Steered (a=1)": round(s_ndcgs[-1], 4), "Rand (a=1)": round(r_means[-1], 4), "Vague (a=1)": round(v_steered_ndcg[-1], 4)})
 
     plt.tight_layout(); plt.savefig(results_dir / "retrieval_alpha_curves.png", dpi=150); plt.close()
 
-    # Exp 3: Off-target matrix at alpha=0.5
+    # Exp 3: Off-target matrix at alpha=0.5 with diagonal visually marked
     offtarget = np.zeros((len(RISKS), len(RISKS)))
     for i, r_i in enumerate(RISKS):
         scores = normalize(q_vague_emb + 0.5 * directions[r_i]) @ corpus_embs.T
         for j, r_j in enumerate(RISKS): offtarget[i, j] = calc_metrics(scores, test_df[r_j].values, K)[1]
 
     offtarget_df = pd.DataFrame(offtarget, index=RISKS, columns=RISKS)
-    plt.figure(figsize=(7, 6)); sns.heatmap(offtarget_df, annot=True, fmt=".3f", cmap="Blues")
-    plt.title("Off-target Vague Query nDCG@10 (alpha=0.5)"); plt.xlabel("Measured Risk"); plt.ylabel("Steered Direction Risk")
+    plt.figure(figsize=(7.5, 6))
+    ax_heat = sns.heatmap(offtarget_df, annot=True, fmt=".3f", cmap="Blues")
+    for d in range(len(RISKS)):
+        ax_heat.add_patch(plt.Rectangle((d, d), 1, 1, fill=False, edgecolor="crimson", lw=3.0))
+    plt.title("Off-target Vague Query nDCG@10 (alpha=0.5)\n[Red Border Diagonal = On-Target]")
+    plt.xlabel("Measured Risk"); plt.ylabel("Steered Direction Risk")
     plt.tight_layout(); plt.savefig(results_dir / "offtarget_matrix.png", dpi=150); plt.close()
 
     # Exp 4: Neighborhood preservation (mean Jaccard of 10-NN)

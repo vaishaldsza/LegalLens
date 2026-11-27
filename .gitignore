@@ -15,3 +15,5 @@ results/
 venv/
 .venv/
 env/
+node_modules/
+dist/
