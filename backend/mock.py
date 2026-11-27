@@ -67,6 +67,7 @@ def get_mock_eval():
         "metrics.json": {"placeholder": True, "metrics": None, "note": "Placeholder mock data, real metrics not computed yet"},
         "retrieval_metrics.json": {"placeholder": True, "retrieval": None, "note": "Placeholder mock data, real metrics not computed yet"},
         "faithfulness_metrics.json": {"placeholder": True, "faithfulness": None, "note": "Placeholder mock data, real metrics not computed yet"},
+        "stsb_metrics.json": {"placeholder": True, "stsb": None, "note": "Placeholder mock data, real metrics not computed yet"},
         "note": "Running in mock mode. All evaluation metrics are null placeholders.",
         "mock": True, "mock_notice": MOCK_NOTICE,
     }

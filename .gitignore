@@ -2,6 +2,7 @@
 __pycache__/
 *.py[cod]
 *$py.class
+*.pyc
 
 # Data & Model Artifacts
 CUAD_v1.json
@@ -9,11 +10,41 @@ CUAD_v1.json
 *.npy
 *.joblib
 results/
+*.pkl
+*.bin
 
-# Environments
+# Environments & Dependencies
 .env
+.env.*
+!.env.example
 venv/
 .venv/
 env/
+ENV/
+env.bak/
+venv.bak/
 node_modules/
 dist/
+build/
+.next/
+out/
+
+# IDE & Editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# Logs & temporary files
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.eslintcache
+frontend_old_backup/
+*_backup/
+*.tmp

@@ -69,8 +69,14 @@ def main():
         if y_test.sum() < 20:
             print(f"WARNING: Risk '{r}' has < 20 test positives ({int(y_test.sum())})")
         auc, ap = roc_auc_score(y_test, prob), average_precision_score(y_test, prob)
-        metrics_probes[r] = {"roc_auc": round(float(auc), 4), "ap": round(float(ap), 4), "positives": int(y_test.sum())}
-        print(f"Probe {r:14s} | ROC-AUC: {auc:.4f} | AP: {ap:.4f} | Positives: {int(y_test.sum())}")
+        base_rate = float(y_test.sum() / len(test_df))
+        metrics_probes[r] = {
+            "roc_auc": round(float(auc), 4),
+            "ap": round(float(ap), 4),
+            "positives": int(y_test.sum()),
+            "base_rate": round(base_rate, 4),
+        }
+        print(f"Probe {r:14s} | ROC-AUC: {auc:.4f} | AP: {ap:.4f} | Base Rate: {base_rate:.4f} | Positives: {int(y_test.sum())}")
 
     # 4 & 5) Dose-response, Random Control & Bootstrap (TEST split)
     rand_vecs = rng.standard_normal((N_RANDOM_VECS, embeddings.shape[1]))
@@ -78,6 +84,7 @@ def main():
     uniq_c, c_inv = np.unique(test_df["contract"].values, return_inverse=True)
     c2rows = [np.where(c_inv == i)[0] for i in range(len(uniq_c))]
 
+    unsteered = {r: float(probes[r].predict_proba(X_test)[:, 1].mean()) for r in RISKS}
     dose_metrics = {}
     fig, axes = plt.subplots(1, 5, figsize=(20, 4), sharey=True)
 
@@ -101,12 +108,28 @@ def main():
         rho_ci = [round(float(x), 4) for x in np.percentile(b_rhos, [2.5, 97.5])]
         effect = float(mean_curve[-1] - mean_curve[0])
         r_effects = np.abs(r_curves[:, -1] - r_curves[:, 0])
+
+        # Effects at alpha=0.25 and alpha=0.5
+        p_025 = float(probes[r].predict_proba(steer(X_test, directions[r], 0.25))[:, 1].mean())
+        p_050 = float(probes[r].predict_proba(steer(X_test, directions[r], 0.50))[:, 1].mean())
+        s_eff_025 = float(p_025 - unsteered[r])
+        s_eff_050 = float(p_050 - unsteered[r])
+
+        r_diff_025 = np.abs([float(probes[r].predict_proba(steer(X_test, rv, 0.25))[:, 1].mean()) - unsteered[r] for rv in rand_vecs])
+        r_diff_050 = np.abs([float(probes[r].predict_proba(steer(X_test, rv, 0.50))[:, 1].mean()) - unsteered[r] for rv in rand_vecs])
+
         dose_metrics[r] = {
             "steered_rho": round(rho, 4), "steered_rho_ci": rho_ci,
             "random_abs_rho_mean": round(float(np.mean(np.abs(r_rhos))), 4),
             "steered_effect": round(effect, 4),
             "random_abs_effect_mean": round(float(r_effects.mean()), 4),
             "random_abs_effect_max": round(float(r_effects.max()), 4),
+            "steered_effect_at_0.25": round(s_eff_025, 4),
+            "steered_effect_at_0.5": round(s_eff_050, 4),
+            "random_abs_effect_mean_at_0.25": round(float(r_diff_025.mean()), 4),
+            "random_abs_effect_max_at_0.25": round(float(r_diff_025.max()), 4),
+            "random_abs_effect_mean_at_0.5": round(float(r_diff_050.mean()), 4),
+            "random_abs_effect_max_at_0.5": round(float(r_diff_050.max()), 4),
         }
 
         ax = axes[i]
@@ -140,10 +163,16 @@ def main():
     plt.close()
 
     # 7) Output metrics.json & Summary table
+    leakage_random = {
+        "abs_mean": {r: dose_metrics[r]["random_abs_effect_mean_at_0.5"] for r in RISKS},
+        "abs_max": {r: dose_metrics[r]["random_abs_effect_max_at_0.5"] for r in RISKS},
+    }
+
     with open(results_dir / "metrics.json", "w") as f:
         json.dump({
             "model_name": MODEL_NAME, "seed": SEED, "num_test_contracts": n_contracts, "num_test_clauses": len(test_df),
             "probes": metrics_probes, "dose_response": dose_metrics, "leakage_matrix": leakage_df.to_dict(),
+            "leakage_random": leakage_random,
         }, f, indent=2)
 
     summary = pd.DataFrame([{
@@ -153,6 +182,17 @@ def main():
         "Random Max Effect": dose_metrics[r]["random_abs_effect_max"],
     } for r in RISKS])
     print("\n=== SUMMARY EVALUATION ===\n", summary.to_string(index=False))
+
+    new_summary = pd.DataFrame([{
+        "Risk": r,
+        "Base Rate": metrics_probes[r]["base_rate"],
+        "Steered @0.25": dose_metrics[r]["steered_effect_at_0.25"],
+        "Rand Max @0.25": dose_metrics[r]["random_abs_effect_max_at_0.25"],
+        "Steered @0.5": dose_metrics[r]["steered_effect_at_0.5"],
+        "Rand Max @0.5": dose_metrics[r]["random_abs_effect_max_at_0.5"],
+    } for r in RISKS])
+    print("\n=== NEW VALUES (Part A) ===\n", new_summary.to_string(index=False))
+    print("\n=== RANDOM LEAKAGE BASELINE ===\n", json.dumps(leakage_random, indent=2))
 
 
 if __name__ == "__main__":

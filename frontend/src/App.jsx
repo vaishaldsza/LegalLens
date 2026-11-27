@@ -1,103 +1,43 @@
-import React, { useState, useEffect, useRef } from "react";
-import { fetchHealth, fetchRisks, fetchMap, fetchSearch } from "./api";
-import Banner from "./components/Banner";
-import SteerPanel from "./components/SteerPanel";
-import SemanticMap from "./components/SemanticMap";
-import ResultList from "./components/ResultList";
-import EvalTab from "./components/EvalTab";
+import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { GoogleOAuthProvider } from '@react-oauth/google';
 
-export default function App() {
-  const [activeTab, setActiveTab] = useState("explore");
-  const [health, setHealth] = useState(null);
-  const [apiError, setApiError] = useState(false);
-  const [risks, setRisks] = useState([]);
+import Layout from "./components/Layout";
+import Home from "./pages/Home";
+import SignIn from "./pages/SignIn";
+import SignUp from "./pages/SignUp";
+import Dashboard from "./pages/Dashboard";
+import MobileScannerPage from "./pages/MobileScannerPage";
+import Analysis from "./pages/Analysis";
+import VersionCompare from "./pages/VersionCompare";
+import CrowdIntel from "./pages/CrowdIntel";
+import ContractVault from "./pages/ContractVault";
+import LegalAI from "./pages/LegalAI";
+import Glossary from "./pages/Glossary";
+import Premium from "./pages/Premium";
+import Preloader from "./components/Preloader";
 
-  const [query, setQuery] = useState("");
-  const [steer, setSteer] = useState({});
-  const [method, setMethod] = useState("pca");
-  const [activeSet, setActiveSet] = useState("after");
-
-  const [mapData, setMapData] = useState(null);
-  const [searchData, setSearchData] = useState(null);
-  const [searchLoading, setSearchLoading] = useState(false);
-  const debounceTimer = useRef(null);
-
-  useEffect(() => {
-    fetchHealth().then((h) => { setHealth(h); setApiError(false); }).catch(() => setApiError(true));
-    fetchRisks().then((r) => setRisks(r.risks || [])).catch(() => {});
-  }, []);
-
-  useEffect(() => {
-    fetchMap(method).then(setMapData).catch(() => {});
-  }, [method]);
-
-  const executeSearch = (customSteer = steer, customMethod = method) => {
-    if (!query.trim()) return;
-    setSearchLoading(true);
-    fetchSearch({ query, steer: customSteer, k: 10, method: customMethod })
-      .then(setSearchData)
-      .catch((err) => console.error("Search failed:", err))
-      .finally(() => setSearchLoading(false));
-  };
-
-  const handleSteerChange = (riskId, val) => {
-    const nextSteer = { ...steer, [riskId]: val };
-    setSteer(nextSteer);
-    if (query.trim()) {
-      if (debounceTimer.current) clearTimeout(debounceTimer.current);
-      debounceTimer.current = setTimeout(() => executeSearch(nextSteer, method), 300);
-    }
-  };
-
-  const handleReset = () => {
-    const emptySteer = {};
-    risks.forEach((r) => { emptySteer[r.id] = 0; });
-    setSteer(emptySteer);
-    if (query.trim()) executeSearch(emptySteer, method);
-  };
-
-  const handleMethodChange = (m) => {
-    setMethod(m);
-    if (query.trim() && searchData) executeSearch(steer, m);
-  };
-
+function App() {
   return (
-    <div className="app-container">
-      <header className="top-bar">
-        <div className="brand">
-          <h1 className="logo">LegalLens</h1>
-          <p className="tagline">Don't just search a contract. Explore the risks hidden in its meaning.</p>
-        </div>
-        <nav className="tabs">
-          <button onClick={() => setActiveTab("explore")} className={`tab-btn ${activeTab === "explore" ? "active" : ""}`}>Explore</button>
-          <button onClick={() => setActiveTab("eval")} className={`tab-btn ${activeTab === "eval" ? "active" : ""}`}>Evaluation</button>
-        </nav>
-      </header>
-
-      <Banner health={health} error={apiError} />
-
-      <main className="main-content">
-        {activeTab === "explore" ? (
-          <div className="explore-grid">
-            <SteerPanel
-              query={query} setQuery={setQuery} risks={risks} steer={steer}
-              onSteerChange={handleSteerChange} onSearch={() => executeSearch(steer, method)}
-              onReset={handleReset} warning={searchData?.warning} loading={searchLoading}
-            />
-            <SemanticMap
-              mapData={mapData} searchData={searchData} method={method} onMethodChange={handleMethodChange}
-              risks={risks} activeSet={activeSet} setActiveSet={setActiveSet}
-            />
-            <ResultList searchData={searchData} risks={risks} activeSet={activeSet} setActiveSet={setActiveSet} />
-          </div>
-        ) : (
-          <EvalTab />
-        )}
-      </main>
-
-      <footer className="fixed-footer">
-        Document understanding only, not legal advice. "Risk" means the label set we trained on, not a legal judgement.
-      </footer>
-    </div>
+    <GoogleOAuthProvider clientId="870057454239-mkcfl5h6guh3a17e63ss43cchr1hm2em.apps.googleusercontent.com">
+      <Preloader />
+      <BrowserRouter>
+        <Routes>
+          <Route path="/" element={<Layout><Home /></Layout>} />
+          <Route path="/signin" element={<SignIn />} />
+          <Route path="/signup" element={<SignUp />} />
+          <Route path="/dashboard" element={<Layout><Dashboard /></Layout>} />
+          <Route path="/mobile-scan/:sessionId" element={<MobileScannerPage />} />
+          <Route path="/analysis" element={<Layout><Analysis /></Layout>} />
+          <Route path="/version-compare" element={<Layout><VersionCompare /></Layout>} />
+          <Route path="/crowd-intel" element={<Layout><CrowdIntel /></Layout>} />
+          <Route path="/vault" element={<Layout><ContractVault /></Layout>} />
+          <Route path="/legal-ai" element={<Layout><LegalAI /></Layout>} />
+          <Route path="/glossary" element={<Layout><Glossary /></Layout>} />
+          <Route path="/premium" element={<Layout><Premium /></Layout>} />
+        </Routes>
+      </BrowserRouter>
+    </GoogleOAuthProvider>
   );
 }
+
+export default App;

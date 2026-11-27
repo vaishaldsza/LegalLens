@@ -20,7 +20,13 @@ QUERIES = {
     "penalty": ["liquidated damages for delay or breach", "pre-agreed penalty damages clause", "liquidated damages as sole remedy", "fixed sum payable upon default", "agreed financial penalty for non-performance"],
     "lock_in": ["non-compete restriction on business activities", "exclusivity of supply and purchasing", "minimum commitment and purchase volume", "exclusive dealing covenant", "restrictions on soliciting employees or competing"],
 }
-VAGUE_QUERY = "important clause to review before signing"
+VAGUE_QUERIES = [
+    "important clause to review before signing",
+    "key terms I should check in this contract",
+    "what should I watch out for before agreeing",
+    "provisions that could cause problems later",
+    "clauses a signer should understand",
+]
 
 
 class BM25:
@@ -82,7 +88,16 @@ def main():
     c2rows = [np.where(c_inv == i)[0] for i in range(len(uniq_c))]
 
     rand_vecs = normalize(rng.standard_normal((N_RANDOM, corpus_embs.shape[1])))
-    q_vague_emb = model.encode(VAGUE_QUERY, normalize_embeddings=True)
+    q_vague_embs = model.encode(VAGUE_QUERIES, normalize_embeddings=True)
+
+    legacy_exp2 = None
+    if (results_dir / "retrieval_metrics.json").exists():
+        try:
+            with open(results_dir / "retrieval_metrics.json") as f:
+                old_m = json.load(f)
+                legacy_exp2 = old_m.get("exp2_vague_queries")
+        except Exception:
+            pass
 
     exp1_res, exp2_res, summary_rows = {}, {}, []
     fig, axes = plt.subplots(1, 5, figsize=(22, 4), sharey=True)
@@ -129,23 +144,23 @@ def main():
             "n_valid_bootstrap_resamples": n_valid_reps,
         }
 
-        # Exp 2: Vague query steered toward risk r vs alpha + bootstrap CIs
+        # Exp 2: 5 Vague queries steered toward risk r vs alpha + bootstrap CIs
         v_steered_ndcg, v_steered_p10 = [], []
         v_rand_ndcg_mean, v_rand_p10_mean = [], []
         v_ci_ndcg, v_ci_p10, v_rand_ci_ndcg, v_rand_ci_p10, v_valid_reps = [], [], [], [], []
 
         for a in ALPHAS:
-            v_q = normalize(q_vague_emb + a * v_r)
-            v_score = v_q @ corpus_embs.T
-            p10, ndcg10 = calc_metrics(v_score, y_true, K)
-            v_steered_p10.append(p10); v_steered_ndcg.append(ndcg10)
+            v_scores = [normalize(q_v + a * v_r) @ corpus_embs.T for q_v in q_vague_embs]
+            v_metrics = [calc_metrics(s, y_true, K) for s in v_scores]
+            v_steered_p10.append(float(np.mean([m[0] for m in v_metrics])))
+            v_steered_ndcg.append(float(np.mean([m[1] for m in v_metrics])))
 
-            rv_scores = [normalize(q_vague_emb + a * rv) @ corpus_embs.T for rv in rand_vecs]
-            rv_metrics = [calc_metrics(sc, y_true, K) for sc in rv_scores]
-            v_rand_p10_mean.append(float(np.mean([m[0] for m in rv_metrics])))
-            v_rand_ndcg_mean.append(float(np.mean([m[1] for m in rv_metrics])))
+            all_rv_scores = [[normalize(q_v + a * rv) @ corpus_embs.T for q_v in q_vague_embs] for rv in rand_vecs]
+            rv_all_metrics = [[calc_metrics(sc, y_true, K) for sc in rv_scores] for rv_scores in all_rv_scores]
+            v_rand_p10_mean.append(float(np.mean([[m[0] for m in rv_m] for rv_m in rv_all_metrics])))
+            v_rand_ndcg_mean.append(float(np.mean([[m[1] for m in rv_m] for rv_m in rv_all_metrics])))
 
-            # Bootstrap for vague query
+            # Bootstrap for vague queries (average over 5 queries within each replicate)
             boot_v_ndcg, boot_v_p10 = [], []
             boot_rv_ndcg, boot_rv_p10 = [], []
             for _ in range(N_BOOTSTRAP):
@@ -153,15 +168,24 @@ def main():
                 boot_y = y_true[rows]
                 idcg = float(np.sum(np.sort(boot_y)[::-1][:K] / np.log2(np.arange(2, K + 2))))
                 if idcg == 0: continue
-                rel_v = boot_y[np.argsort(-v_score[rows])[:K]]
-                boot_v_p10.append(float(np.mean(rel_v)))
-                boot_v_ndcg.append(float(np.sum(rel_v / np.log2(np.arange(2, K + 2))) / idcg))
+
+                q_p10s, q_ndcgs = [], []
+                for s in v_scores:
+                    rel_v = boot_y[np.argsort(-s[rows])[:K]]
+                    q_p10s.append(np.mean(rel_v))
+                    q_ndcgs.append(np.sum(rel_v / np.log2(np.arange(2, K + 2))) / idcg)
+                boot_v_p10.append(float(np.mean(q_p10s)))
+                boot_v_ndcg.append(float(np.mean(q_ndcgs)))
 
                 rep_r_p10, rep_r_ndcg = [], []
-                for sc in rv_scores:
-                    rel_rv = boot_y[np.argsort(-sc[rows])[:K]]
-                    rep_r_p10.append(np.mean(rel_rv))
-                    rep_r_ndcg.append(np.sum(rel_rv / np.log2(np.arange(2, K + 2))) / idcg)
+                for rv_scores in all_rv_scores:
+                    rv_q_p10s, rv_q_ndcgs = [], []
+                    for sc in rv_scores:
+                        rel_rv = boot_y[np.argsort(-sc[rows])[:K]]
+                        rv_q_p10s.append(np.mean(rel_rv))
+                        rv_q_ndcgs.append(np.sum(rel_rv / np.log2(np.arange(2, K + 2))) / idcg)
+                    rep_r_p10.append(np.mean(rv_q_p10s))
+                    rep_r_ndcg.append(np.mean(rv_q_ndcgs))
                 boot_rv_p10.append(float(np.mean(rep_r_p10)))
                 boot_rv_ndcg.append(float(np.mean(rep_r_ndcg)))
 
@@ -183,6 +207,8 @@ def main():
                 "rand_ndcg": v_rand_ci_ndcg, "rand_p10": v_rand_ci_p10,
             },
             "n_valid_bootstrap_resamples": v_valid_reps,
+            "n_vague_queries": len(VAGUE_QUERIES),
+            "vague_queries": VAGUE_QUERIES,
         }
 
         # Plot curves (Exp 1 and Exp 2 learned steering with CI band)
@@ -201,13 +227,17 @@ def main():
 
         summary_rows.append({"Risk": r, "BM25 nDCG": round(bm25_ndcg, 4), "Unsteered (a=0)": round(s_ndcgs[0], 4), "Steered (a=1)": round(s_ndcgs[-1], 4), "Rand (a=1)": round(r_means[-1], 4), "Vague (a=1)": round(v_steered_ndcg[-1], 4)})
 
+    exp2_res["n_vague_queries"] = len(VAGUE_QUERIES)
+    exp2_res["vague_queries"] = VAGUE_QUERIES
+
     plt.tight_layout(); plt.savefig(results_dir / "retrieval_alpha_curves.png", dpi=150); plt.close()
 
-    # Exp 3: Off-target matrix at alpha=0.5 with diagonal visually marked
+    # Exp 3: Off-target matrix at alpha=0.5 with diagonal visually marked (5-query average)
     offtarget = np.zeros((len(RISKS), len(RISKS)))
     for i, r_i in enumerate(RISKS):
-        scores = normalize(q_vague_emb + 0.5 * directions[r_i]) @ corpus_embs.T
-        for j, r_j in enumerate(RISKS): offtarget[i, j] = calc_metrics(scores, test_df[r_j].values, K)[1]
+        scores_5 = [normalize(q_v + 0.5 * directions[r_i]) @ corpus_embs.T for q_v in q_vague_embs]
+        for j, r_j in enumerate(RISKS):
+            offtarget[i, j] = float(np.mean([calc_metrics(sc, test_df[r_j].values, K)[1] for sc in scores_5]))
 
     offtarget_df = pd.DataFrame(offtarget, index=RISKS, columns=RISKS)
     plt.figure(figsize=(7.5, 6))
@@ -244,7 +274,14 @@ def main():
         r_nn_pres[str(a)] = round(float(np.mean(r_j)), 4)
 
     with open(results_dir / "retrieval_metrics.json", "w") as f:
-        json.dump({"exp1_specific_queries": exp1_res, "exp2_vague_queries": exp2_res, "exp3_offtarget_matrix": offtarget_df.to_dict(), "exp4_neighborhood_preservation": nn_pres, "exp4_random_control": r_nn_pres}, f, indent=2)
+        json.dump({
+            "exp1_specific_queries": exp1_res,
+            "exp2_vague_queries": exp2_res,
+            "exp2_single_query_legacy": legacy_exp2,
+            "exp3_offtarget_matrix": offtarget_df.to_dict(),
+            "exp4_neighborhood_preservation": nn_pres,
+            "exp4_random_control": r_nn_pres,
+        }, f, indent=2)
 
     print("\n=== RETRIEVAL EVALUATION SUMMARY ===\n", pd.DataFrame(summary_rows).to_string(index=False))
 

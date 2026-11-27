@@ -1,4 +1,4 @@
-import json, traceback
+import json, time, traceback
 from pathlib import Path
 from typing import Dict, List, Optional
 from fastapi import FastAPI, Query
@@ -94,6 +94,25 @@ def load_real_artifacts():
 
         STATE["encoder"] = SentenceTransformer("all-MiniLM-L6-v2")
         STATE.update({"df": sub_df, "embeddings": embs, "directions": directions, "probes": probes, "mode": "real", "mock_reason": None})
+
+        # Warm-up: encode query, run steered search, transform query point with projectors
+        t_w0 = time.time()
+        q_warm = STATE["encoder"].encode("commercial contract termination clause", normalize_embeddings=True)
+        first_risk = next(iter(directions.keys())) if directions else "termination"
+        v_warm = directions.get(first_risk, np.zeros_like(q_warm))
+        q_steered = q_warm + 0.5 * v_warm
+        q_steered /= max(float(np.linalg.norm(q_steered)), 1e-12)
+        sims = embs @ q_steered
+        top_idx = np.argsort(-sims)[:10]
+        if len(top_idx) > 0 and probes:
+            for p in probes.values():
+                _ = p.predict_proba(embs[top_idx[0]].reshape(1, -1))
+        for p_name in ["umap", "pca"]:
+            if p_name in STATE["projectors"]:
+                _ = STATE["projectors"][p_name].transform(q_warm.reshape(1, -1))
+                _ = STATE["projectors"][p_name].transform(q_steered.reshape(1, -1))
+        t_w1 = time.time()
+        print(f"[LegalLens] Warm-up finished in {t_w1 - t_w0:.3f}s")
     except Exception as e:
         traceback.print_exc()
         reason = f"{type(e).__name__}: {str(e)}"
@@ -214,7 +233,7 @@ def get_eval():
     if STATE["mode"] == "mock": return get_mock_eval()
     res_dir = Path("results")
     out, missing = {}, []
-    for fname in ["metrics.json", "retrieval_metrics.json", "faithfulness_metrics.json"]:
+    for fname in ["metrics.json", "retrieval_metrics.json", "faithfulness_metrics.json", "stsb_metrics.json"]:
         fpath = res_dir / fname
         if fpath.exists():
             with open(fpath, "r") as f: out[fname] = json.load(f)
