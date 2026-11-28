@@ -8,8 +8,13 @@ import ClauseRelationships from "./ClauseRelationships";
 import GroundedAssistant from "./GroundedAssistant";
 import KnowledgeCoverage from "./KnowledgeCoverage";
 import InternalizationEval from "./InternalizationEval";
+import AmbiguityDashboard from "./AmbiguityDashboard";
+import AmbiguityInspector from "./AmbiguityInspector";
+import ResolutionWorkspace from "./ResolutionWorkspace";
+import ClauseRewriteStudio from "./ClauseRewriteStudio";
+import AmbiguityEvalTab from "./AmbiguityEvalTab";
 
-export default function DashboardPage({ onNavigate }) {
+export default function DashboardPage({ onNavigate, onExploreContract, onContractUploaded }) {
   const { t } = useLanguage();
   const [file, setFile] = useState(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -19,10 +24,71 @@ export default function DashboardPage({ onNavigate }) {
   const [analysisResult, setAnalysisResult] = useState(null);
   const [uploadError, setUploadError] = useState(null);
 
-  // Knowledge Internalization UI Tabs (Resurrect 2026 Problem Statement 1)
+  // Knowledge Internalization UI Tabs (Resurrect 2026 Problem Statement 1 & 6)
   const [activeKnowledgeTab, setActiveKnowledgeTab] = useState("overview");
+  const [isNavDropdownOpen, setIsNavDropdownOpen] = useState(false);
+  const navDropdownRef = useRef(null);
   const [cognitiveMode, setCognitiveMode] = useState("plain"); // "plain" vs "expert"
   const [highlightedClauseIndex, setHighlightedClauseIndex] = useState(null);
+
+  // Problem Statement 6: Ambiguity Identification & Resolution State
+  const [focusedAmbiguity, setFocusedAmbiguity] = useState(null);
+  const [selectedAmbiguityCategory, setSelectedAmbiguityCategory] = useState("all");
+
+  // Close dropdown on click outside
+  useEffect(() => {
+    function handleClickOutside(event) {
+      if (navDropdownRef.current && !navDropdownRef.current.contains(event.target)) {
+        setIsNavDropdownOpen(false);
+      }
+    }
+    if (isNavDropdownOpen) {
+      document.addEventListener("mousedown", handleClickOutside);
+    }
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, [isNavDropdownOpen]);
+
+  const handleUpdateAmbiguityFinding = (updatedFinding) => {
+    if (!analysisResult?.ambiguity_analysis?.ambiguities) return;
+    const currentAmbs = analysisResult.ambiguity_analysis.ambiguities;
+    const nextAmbs = currentAmbs.map((a) => (a.id === updatedFinding.id ? updatedFinding : a));
+    
+    // Recompute summary counts
+    const approved = nextAmbs.filter((a) => a.status === "approved").length;
+    const clarified = nextAmbs.filter((a) => a.status === "clarified").length;
+    const total = nextAmbs.length;
+
+    setAnalysisResult({
+      ...analysisResult,
+      ambiguity_analysis: {
+        ...analysisResult.ambiguity_analysis,
+        ambiguities: nextAmbs,
+        summary: {
+          ...analysisResult.ambiguity_analysis.summary,
+          approved_count: approved,
+          clarified_count: clarified,
+          unresolved_count: total - approved - clarified,
+          resolution_progress_pct: total > 0 ? Math.round(((approved + clarified * 0.5) / total) * 100) : 0,
+        },
+      },
+    });
+
+    if (focusedAmbiguity?.id === updatedFinding.id) {
+      setFocusedAmbiguity(updatedFinding);
+    }
+  };
+
+  const handleOpenResolver = (ambiguityItem) => {
+    setFocusedAmbiguity(ambiguityItem);
+    setActiveKnowledgeTab("ambiguity_resolver");
+  };
+
+  const handleOpenRewriteStudio = (ambiguityItem) => {
+    setFocusedAmbiguity(ambiguityItem);
+    setActiveKnowledgeTab("ambiguity_rewrite");
+  };
 
   // Clause filtering state for results explorer
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState("all");
@@ -163,20 +229,49 @@ export default function DashboardPage({ onNavigate }) {
       setDriveSyncing(false);
       const sampleText = `COMMERCIAL MASTER SERVICES AGREEMENT
 
+This Agreement is entered into by and between Enterprise Cloud Corp ("Company") and Global Systems Vendor Ltd ("Service Provider").
+
 1. TERM AND AUTOMATIC RENEWAL
 This Agreement shall commence on the Effective Date and shall automatically renew for consecutive periods of twelve (12) months each, unless either party delivers written notice of non-renewal to the other party at least ninety (90) days prior to the expiration of the then-current term.
 
 2. TERMINATION FOR CONVENIENCE
 Company may terminate this Agreement without cause at any time upon thirty (30) days prior written notice. Service Provider may terminate only upon one hundred eighty (180) days advance notice.
 
-3. INDEMNITY AND UNLIMITED LIABILITY
-Service Provider agrees to indemnify, defend, and hold harmless Company from and against any and all claims, liabilities, losses, damages, and expenses without any limitation of liability or aggregate damage cap whatsoever.
+3. STANDARD OF DILIGENCE AND PERFORMANCE
+Service Provider shall use commercially reasonable efforts to deliver the platform deliverables in a timely manner and maintain prevailing standards of uptime.
 
-4. DEFAULT PENALTY AND LIQUIDATED DAMAGES
-In the event Service Provider fails to deliver the deliverables within the specified milestone schedule, Service Provider shall pay as agreed liquidated damages a sum of $2,500 per business day of delay.
+4. MATERIAL BREACH AND CURE
+Either party may terminate this Agreement if the other party commits a material breach and fails to cure such breach to the satisfaction of the non-breaching party.
 
-5. NON-COMPETE AND EXCLUSIVITY
-During the term of this Agreement and for a period of twenty-four (24) months following termination, Service Provider shall not directly or indirectly provide consulting, technology, or commercial services to any enterprise in direct or indirect competition with Company.`;
+5. THIRD-PARTY INDEMNIFICATION SCOPE
+The indemnification obligations hereunder shall cover claims against contractors or agents that are registered in Delaware.
+
+6. REFERENTIAL NOTICE DUTIES
+When Customer delivers written notice to Service Provider, it shall take immediate corrective action to remediate any operational failure.
+
+7. SOFTWARE MAINTENANCE TIMING
+Service Provider shall provide updated system documentation and bug remediation as soon as practicable following each software deployment.
+
+8. EXPENSE ALLOCATION AND FEES
+Client shall be responsible for paying a substantial portion of all common platform infrastructure fees and customary charges.
+
+9. DATA PRESERVATION OBLIGATIONS
+The Service Provider is expected to maintain backup copies of all customer data on a weekly basis and should endeavour to minimize downtime.
+
+10. DISCRETIONARY TERMINATION RIGHTS
+Company may suspend or terminate this Agreement in its sole discretion upon written notice if it determines that continued performance is undesirable.
+
+11. COVENANT SCOPE AND GEOGRAPHY
+During the term and for twenty-four (24) months thereafter, Service Provider covenants not to engage in competing business throughout the territory.
+
+12. CROSS-CLAUSE NOTICE INCONSISTENCY
+Notwithstanding Clause 2, either party may terminate this Agreement immediately upon fifteen (15) days prior written notice for convenience.
+
+13. UNDEFINED CAPITALIZED TERMS
+Client shall remit payment of the Annual Maintenance Surcharge within thirty (30) days of receipt of invoice.
+
+14. RESPONSIBILITY ASSIGNMENT
+Data protection audits shall be performed every calendar quarter, and reports shall be provided without undue delay.`;
 
       const sampleFile = new File([sampleText], "Enterprise_SaaS_Master_Agreement.txt", { type: "text/plain" });
       handleFile(sampleFile);
@@ -216,6 +311,9 @@ During the term of this Agreement and for a period of twenty-four (24) months fo
       setTimeout(() => {
         setIsUploading(false);
         setAnalysisResult(data);
+        if (onContractUploaded) {
+          onContractUploaded(data);
+        }
 
         // Record in recent scans
         const newScan = {
@@ -525,87 +623,164 @@ During the term of this Agreement and for a period of twenty-four (24) months fo
           {/* ── Real Analysis Structured Results Container ── */}
           {analysisResult && (
             <div className="analysis-results-container">
-              {/* Knowledge Understanding Platform Ribbon (Resurrect 2026 Problem Statement 1) */}
-              <div className="knowledge-platform-ribbon glass">
-                <button
-                  type="button"
-                  className={`kp-tab-btn ${activeKnowledgeTab === "overview" ? "active" : ""}`}
-                  onClick={() => setActiveKnowledgeTab("overview")}
-                >
-                  <span>📊</span> Overview & Risks
-                </button>
-                <button
-                  type="button"
-                  className={`kp-tab-btn ${activeKnowledgeTab === "graph" ? "active" : ""}`}
-                  onClick={() => setActiveKnowledgeTab("graph")}
-                >
-                  <span>🕸️</span> Knowledge Graph ({analysisResult.knowledge_graph?.total_nodes || 0})
-                </button>
-                <button
-                  type="button"
-                  className={`kp-tab-btn ${activeKnowledgeTab === "obligations" ? "active" : ""}`}
-                  onClick={() => setActiveKnowledgeTab("obligations")}
-                >
-                  <span>📋</span> Obligation Explorer ({analysisResult.obligations?.length || 0})
-                </button>
-                <button
-                  type="button"
-                  className={`kp-tab-btn ${activeKnowledgeTab === "journey" ? "active" : ""}`}
-                  onClick={() => setActiveKnowledgeTab("journey")}
-                >
-                  <span>🧭</span> Guided Journey
-                </button>
-                <button
-                  type="button"
-                  className={`kp-tab-btn ${activeKnowledgeTab === "relationships" ? "active" : ""}`}
-                  onClick={() => setActiveKnowledgeTab("relationships")}
-                >
-                  <span>🔗</span> Relationships & Conflicts ({analysisResult.clause_relationships?.conflicts?.length || 0})
-                </button>
-                <button
-                  type="button"
-                  className={`kp-tab-btn ${activeKnowledgeTab === "assistant" ? "active" : ""}`}
-                  onClick={() => setActiveKnowledgeTab("assistant")}
-                >
-                  <span>💬</span> Evidence-Based AI
-                </button>
-                <button
-                  type="button"
-                  className={`kp-tab-btn ${activeKnowledgeTab === "coverage" ? "active" : ""}`}
-                  onClick={() => setActiveKnowledgeTab("coverage")}
-                >
-                  <span>🛡️</span> Coverage & Audit ({analysisResult.knowledge_coverage?.coverage_percentage || 100}%)
-                </button>
-                <button
-                  type="button"
-                  className={`kp-tab-btn ${activeKnowledgeTab === "eval" ? "active" : ""}`}
-                  onClick={() => setActiveKnowledgeTab("eval")}
-                >
-                  <span>⚖️</span> Evaluation Benchmark
-                </button>
+              {/* Knowledge Understanding Platform Ribbon with Navigation Menu Button */}
+              {(() => {
+                const navCategories = [
+                  {
+                    id: "understanding",
+                    label: "Contract Understanding",
+                    shortLabel: "Understanding",
+                    icon: "📊",
+                    items: [
+                      { id: "overview", label: "Overview & Risks", icon: "📊" },
+                      { id: "graph", label: "Knowledge Graph", icon: "🕸️", count: analysisResult.knowledge_graph?.total_nodes ?? 0 },
+                      { id: "obligations", label: "Obligation Explorer", icon: "📋", count: analysisResult.obligations?.length ?? 0 },
+                      { id: "journey", label: "Guided Journey", icon: "🧭" },
+                      { id: "relationships", label: "Relationships & Conflicts", icon: "🔗", count: analysisResult.clause_relationships?.conflicts?.length ?? 0 },
+                    ],
+                  },
+                  {
+                    id: "verification",
+                    label: "Evidence AI & Audit",
+                    shortLabel: "AI & Audit",
+                    icon: "🛡️",
+                    items: [
+                      { id: "assistant", label: "Evidence-Based AI", icon: "💬" },
+                      { id: "coverage", label: "Coverage & Audit", icon: "🛡️", count: `${analysisResult.knowledge_coverage?.coverage_percentage || 100}%` },
+                      { id: "eval", label: "Internalization Eval", icon: "⚖️" },
+                    ],
+                  },
+                  {
+                    id: "ambiguity",
+                    label: "Ambiguity Studio (PS-6)",
+                    shortLabel: "Ambiguity Studio",
+                    icon: "🔍",
+                    items: [
+                      { id: "ambiguity_dashboard", label: "Ambiguity Dashboard", icon: "🔍", count: analysisResult.ambiguity_analysis?.summary?.total_ambiguities ?? 0 },
+                      { id: "ambiguity_inspector", label: "Inspector", icon: "🔎" },
+                      { id: "ambiguity_resolver", label: "Resolver", icon: "💬" },
+                      { id: "ambiguity_rewrite", label: "Rewrite Studio", icon: "✏️" },
+                      { id: "ambiguity_eval", label: "Ambiguity Benchmark", icon: "⚖️" },
+                    ],
+                  },
+                ];
 
-                <div className="cognitive-mode-wrap">
-                  <span>Cognitive Mode:</span>
-                  <div className="cognitive-toggle-pill">
-                    <button
-                      type="button"
-                      className={`btn-cog-mode ${cognitiveMode === "plain" ? "active" : ""}`}
-                      onClick={() => setCognitiveMode("plain")}
-                      title="Progressive disclosure with simplified explanations"
-                    >
-                      Plain
-                    </button>
-                    <button
-                      type="button"
-                      className={`btn-cog-mode ${cognitiveMode === "expert" ? "active" : ""}`}
-                      onClick={() => setCognitiveMode("expert")}
-                      title="Detailed technical probes and vector alignments"
-                    >
-                      Expert
-                    </button>
+                const allItems = navCategories.flatMap((c) =>
+                  c.items.map((it) => ({ ...it, categoryId: c.id, categoryLabel: c.label }))
+                );
+                const activeItem = allItems.find((it) => it.id === activeKnowledgeTab) || allItems[0];
+                const activeCat = navCategories.find((c) => c.id === activeItem?.categoryId) || navCategories[0];
+
+                return (
+                  <div className="knowledge-platform-ribbon glass">
+                    {/* Left: 🧭 Navigation Menu Dropdown Button */}
+                    <div className="kp-nav-menu-wrapper" ref={navDropdownRef}>
+                      <button
+                        type="button"
+                        className="kp-nav-menu-btn"
+                        onClick={() => setIsNavDropdownOpen((prev) => !prev)}
+                        title="Click to switch dashboard view (13 views across 3 categories)"
+                      >
+                        <span className="kp-nav-menu-icon">{activeItem?.icon}</span>
+                        <span className="kp-nav-menu-label">
+                          <span className="kp-nav-menu-cat-prefix">{activeCat?.shortLabel} /</span>
+                          <strong className="kp-nav-menu-item-name">{activeItem?.label}</strong>
+                          {activeItem?.count !== undefined && (
+                            <span className="kp-nav-menu-badge">{activeItem.count}</span>
+                          )}
+                        </span>
+                        <span className="kp-nav-menu-arrow">{isNavDropdownOpen ? "▲" : "▼"}</span>
+                      </button>
+
+                      {/* Dropdown Popup Menu */}
+                      {isNavDropdownOpen && (
+                        <div className="kp-nav-dropdown-menu animate-scale-in">
+                          <div className="kp-nav-dropdown-header">
+                            <span className="dropdown-heading">🧭 Jump to View</span>
+                            <span className="dropdown-subtag">13 Options</span>
+                          </div>
+                          <div className="kp-nav-dropdown-body">
+                            {navCategories.map((cat) => (
+                              <div key={cat.id} className="kp-nav-group-section">
+                                <div className="kp-nav-group-title">
+                                  <span>{cat.icon}</span>
+                                  <span>{cat.label}</span>
+                                </div>
+                                <div className="kp-nav-group-items">
+                                  {cat.items.map((it) => {
+                                    const isSelected = activeKnowledgeTab === it.id;
+                                    return (
+                                      <button
+                                        key={it.id}
+                                        type="button"
+                                        className={`kp-nav-dropdown-item ${isSelected ? "selected" : ""}`}
+                                        onClick={() => {
+                                          setActiveKnowledgeTab(it.id);
+                                          setIsNavDropdownOpen(false);
+                                        }}
+                                      >
+                                        <span className="item-icon">{it.icon}</span>
+                                        <span className="item-label">{it.label}</span>
+                                        {it.count !== undefined && (
+                                          <span className="item-badge">{it.count}</span>
+                                        )}
+                                        {isSelected && <span className="item-check">✓</span>}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Right Controls: 3D Explorer & Cognitive Mode */}
+                    <div className="kp-ribbon-right-controls">
+                      {/* Quick Launch: 3D Risk Explorer */}
+                      <button
+                        type="button"
+                        className="kp-quick-risk-btn"
+                        onClick={() => {
+                          if (onExploreContract) {
+                            onExploreContract();
+                          } else {
+                            onNavigate("explore");
+                          }
+                        }}
+                        title="Launch 3D Risk Explorer for this uploaded contract"
+                      >
+                        <span>🚀</span>
+                        <span>3D Risk Explorer</span>
+                      </button>
+
+                      {/* Cognitive Mode: Plain vs Expert */}
+                      <div className="cognitive-mode-wrap">
+                        <span>Cognitive Mode:</span>
+                        <div className="cognitive-toggle-pill">
+                          <button
+                            type="button"
+                            className={`btn-cog-mode ${cognitiveMode === "plain" ? "active" : ""}`}
+                            onClick={() => setCognitiveMode("plain")}
+                            title="Progressive disclosure with simplified explanations"
+                          >
+                            Plain
+                          </button>
+                          <button
+                            type="button"
+                            className={`btn-cog-mode ${cognitiveMode === "expert" ? "active" : ""}`}
+                            onClick={() => setCognitiveMode("expert")}
+                            title="Detailed technical probes and vector alignments"
+                          >
+                            Expert
+                          </button>
+                        </div>
+                      </div>
+                    </div>
                   </div>
-                </div>
-              </div>
+                );
+              })()}
 
               {/* Subtab 1: Overview & Risk Categories */}
               {activeKnowledgeTab === "overview" && (
@@ -691,10 +866,16 @@ During the term of this Agreement and for a period of twenty-four (24) months fo
                       </button>
                       <button
                         type="button"
-                        onClick={() => onNavigate("explore")}
+                        onClick={() => {
+                          if (onExploreContract) {
+                            onExploreContract();
+                          } else {
+                            onNavigate("explore");
+                          }
+                        }}
                         className="btn-action-primary"
                       >
-                        Explore in Risk Explorer →
+                        🚀 Explore in 3D Risk Explorer →
                       </button>
                     </div>
                   </div>
@@ -936,6 +1117,59 @@ During the term of this Agreement and for a period of twenty-four (24) months fo
                   evaluationData={analysisResult.internalization_evaluation}
                   documentName={analysisResult.document_name}
                 />
+              )}
+
+              {/* Subtab 9: Problem Statement 6 - Ambiguity Dashboard */}
+              {activeKnowledgeTab === "ambiguity_dashboard" && (
+                <AmbiguityDashboard
+                  ambiguityData={analysisResult.ambiguity_analysis}
+                  crossClauseData={analysisResult.ambiguity_analysis?.cross_clause_analysis}
+                  onSelectCategory={(catId) => {
+                    setSelectedAmbiguityCategory(catId);
+                    setActiveKnowledgeTab("ambiguity_inspector");
+                  }}
+                  onSelectAmbiguity={(amb) => handleOpenResolver(amb)}
+                  onNavigateToTab={(tabKey) => {
+                    if (tabKey === "inspector") setActiveKnowledgeTab("ambiguity_inspector");
+                    if (tabKey === "resolver") setActiveKnowledgeTab("ambiguity_resolver");
+                    if (tabKey === "rewrite") setActiveKnowledgeTab("ambiguity_rewrite");
+                  }}
+                />
+              )}
+
+              {/* Subtab 10: Problem Statement 6 - Ambiguity Inspector */}
+              {activeKnowledgeTab === "ambiguity_inspector" && (
+                <AmbiguityInspector
+                  ambiguities={analysisResult.ambiguity_analysis?.ambiguities || []}
+                  selectedCategory={selectedAmbiguityCategory}
+                  onSelectCategory={(catId) => setSelectedAmbiguityCategory(catId)}
+                  onOpenResolver={handleOpenResolver}
+                  onOpenRewriteStudio={handleOpenRewriteStudio}
+                />
+              )}
+
+              {/* Subtab 11: Problem Statement 6 - Resolution Workspace */}
+              {activeKnowledgeTab === "ambiguity_resolver" && (
+                <ResolutionWorkspace
+                  ambiguities={analysisResult.ambiguity_analysis?.ambiguities || []}
+                  focusedAmbiguity={focusedAmbiguity}
+                  onUpdateFinding={handleUpdateAmbiguityFinding}
+                  onProceedToRewrite={(amb) => handleOpenRewriteStudio(amb)}
+                />
+              )}
+
+              {/* Subtab 12: Problem Statement 6 - Clause Rewrite Studio */}
+              {activeKnowledgeTab === "ambiguity_rewrite" && (
+                <ClauseRewriteStudio
+                  ambiguities={analysisResult.ambiguity_analysis?.ambiguities || []}
+                  focusedAmbiguity={focusedAmbiguity}
+                  onUpdateFinding={handleUpdateAmbiguityFinding}
+                />
+              )}
+
+              {/* Subtab 13: Problem Statement 6 - Ambiguity Evaluation Benchmark */}
+              {activeKnowledgeTab === "ambiguity_eval" && (
+                <AmbiguityEvalTab />
               )}
             </div>
           )}

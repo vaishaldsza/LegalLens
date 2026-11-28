@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { fetchEval, fetchFaithfulness, fetchRisks } from "../api";
+import AmbiguityEvalTab from "./AmbiguityEvalTab";
 
 function formatVal(v, digits = 4) {
   if (v == null || typeof v !== "number" || isNaN(v)) return "Not measured yet";
@@ -690,6 +691,11 @@ export default function EvalTab({ risks: propRisks }) {
             </tbody>
           </table>
         )}
+      </section>
+
+      {/* Resurrect 2026 Problem Statement 6 Ambiguity Evaluation Section */}
+      <section className="eval-section" style={{ marginTop: 32 }}>
+        <AmbiguityEvalTab />
       </section>
     </div>
   );

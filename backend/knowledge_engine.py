@@ -1040,7 +1040,12 @@ def answer_evidence_grounded_question(
                 reply_text = res.get("reply", "")
                 used_model = res.get("model", "groq")
             except Exception as e2:
-                reply_text = f"Based on retrieved [Clause #{ranked_clauses[0]['clause_index']}, Page {ranked_clauses[0]['page']}]: \"{ranked_clauses[0]['text']}\""
+                q_words = set(re.findall(r'\w+', query.lower())) - {"what", "is", "the", "in", "and", "or", "of", "to", "a", "for", "are", "regarding", "rules"}
+                has_match = any(any(w in rc["text"].lower() for w in q_words) for rc in ranked_clauses) if ranked_clauses else False
+                if not has_match:
+                    reply_text = "The uploaded contract clauses do not contain information addressing this question."
+                else:
+                    reply_text = f"Based on retrieved [Clause #{ranked_clauses[0]['clause_index']}, Page {ranked_clauses[0]['page']}]: \"{ranked_clauses[0]['text']}\""
     else:
         try:
             from backend.groq_service import ask_legal_groq
@@ -1060,13 +1065,18 @@ def answer_evidence_grounded_question(
                     message=f"Question: {query}\n\nPlease answer strictly based on the contract context above with [Clause #X, Page Y] citations.",
                     history=[],
                     api_key=api_key,
-                    model_name="gemini-3.5-flash",
+                    model_name="gemini-2.5-flash",
                     contract_context=f"STRICT GROUNDING INSTRUCTION:\n{grounding_system_instruction}\n\nRELEVANT CLAUSES FROM DOCUMENT:\n{contract_context}",
                 )
                 reply_text = res.get("reply", "")
                 used_model = res.get("model", "gemini")
             except Exception as e2:
-                reply_text = f"Based on retrieved [Clause #{ranked_clauses[0]['clause_index']}, Page {ranked_clauses[0]['page']}]: \"{ranked_clauses[0]['text']}\""
+                q_words = set(re.findall(r'\w+', query.lower())) - {"what", "is", "the", "in", "and", "or", "of", "to", "a", "for", "are", "regarding", "rules"}
+                has_match = any(any(w in rc["text"].lower() for w in q_words) for rc in ranked_clauses) if ranked_clauses else False
+                if not has_match:
+                    reply_text = "The uploaded contract clauses do not contain information addressing this question."
+                else:
+                    reply_text = f"Based on retrieved [Clause #{ranked_clauses[0]['clause_index']}, Page {ranked_clauses[0]['page']}]: \"{ranked_clauses[0]['text']}\""
 
     # 4. Extract verified citation chips
     citation_pattern = re.compile(r'\[Clause\s+#?(\d+),\s*Page\s+(\d+)\]', re.IGNORECASE)

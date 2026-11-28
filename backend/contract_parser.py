@@ -336,6 +336,7 @@ def analyze_contract_clauses(
     encoder: Any,
     directions: Dict[str, np.ndarray],
     probes: Dict[str, Any],
+    projectors: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """
     Executes the real ML intelligence pipeline on extracted contract clauses:
@@ -364,6 +365,14 @@ def analyze_contract_clauses(
     texts = [c["text"] for c in clauses]
     # Sentence Transformer embedding (projected to unit hypersphere)
     embs = encoder.encode(texts, normalize_embeddings=True, show_progress_bar=False)
+
+    points_2d = {}
+    if projectors:
+        for p_name, proj in projectors.items():
+            try:
+                points_2d[p_name] = proj.transform(embs)
+            except Exception:
+                pass
 
     risk_keys = [r["id"] for r in RISKS_METADATA]
     clause_results = []
@@ -404,6 +413,16 @@ def analyze_contract_clauses(
 
         explanation = generate_clause_explanation(max_risk, max_score, c["text"])
 
+        # Projection coordinates for 2D/3D semantic map
+        pts_coords = {}
+        for p_name, pts in points_2d.items():
+            if idx < len(pts):
+                pts_coords[p_name] = {
+                    "x": round(float(pts[idx, 0]), 4),
+                    "y": round(float(pts[idx, 1]), 4),
+                    "z": round(float(pts[idx, 2]), 4) if pts.shape[1] >= 3 else 0.0,
+                }
+
         clause_item = {
             "id": c["id"],
             "clause_index": c["clause_index"],
@@ -413,6 +432,7 @@ def analyze_contract_clauses(
             "char_count": c["char_count"],
             "probe_scores": probe_scores,
             "steering_alignments": steering_alignments,
+            "coordinates": pts_coords,
             "dominant_risk": max_risk if (is_triggered or is_moderate) else None,
             "dominant_risk_name": RISK_NAMES.get(max_risk) if (is_triggered or is_moderate) else "Standard Term",
             "max_score": round(max_score, 4),
@@ -531,6 +551,7 @@ def analyze_contract_clauses(
         compute_knowledge_coverage,
         compute_rapid_internalization_evaluation,
     )
+    from backend.ambiguity_engine import detect_contract_ambiguities
 
     # Extract Structured Legal Knowledge (Resurrect 2026 Problem Statement 1)
     parties = extract_parties(clause_results, filename)
@@ -551,6 +572,9 @@ def analyze_contract_clauses(
     )
     evaluation = compute_rapid_internalization_evaluation(
         clause_results, obligations, relationships
+    )
+    ambiguity_analysis = detect_contract_ambiguities(
+        clause_results, parties
     )
 
     return {
@@ -578,5 +602,8 @@ def analyze_contract_clauses(
         "guided_exploration_journey": guided_journey,
         "knowledge_coverage": coverage,
         "internalization_evaluation": evaluation,
+        "ambiguity_analysis": ambiguity_analysis,
+        "_embeddings": embs,
+        "_points_2d": points_2d,
         "disclaimer": disclaimer,
     }

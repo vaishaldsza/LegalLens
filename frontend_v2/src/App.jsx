@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import { fetchHealth, fetchRisks, fetchMap, fetchSearch } from "./api";
+import { fetchHealth, fetchRisks, fetchMap, fetchSearch, fetchUploadedContractInfo } from "./api";
 import Banner from "./components/Banner";
 import SteerPanel from "./components/SteerPanel";
 import SemanticMap from "./components/SemanticMap";
@@ -111,6 +111,8 @@ export default function App() {
   const [steer, setSteer] = useState({});
   const [method, setMethod] = useState("umap");
   const [activeSet, setActiveSet] = useState("after");
+  const [corpusSource, setCorpusSource] = useState("dataset"); // "dataset" | "uploaded"
+  const [uploadedInfo, setUploadedInfo] = useState(null);
 
   const [mapData, setMapData] = useState(null);
   const [searchData, setSearchData] = useState(null);
@@ -131,6 +133,29 @@ export default function App() {
   const [showLoginModal, setShowLoginModal] = useState(false);
   const [selectedProfile, setSelectedProfile] = useState(DEMO_PROFILES[0]);
 
+  const checkUploadedContract = () => {
+    fetchUploadedContractInfo()
+      .then((info) => {
+        if (info && info.loaded) {
+          setUploadedInfo(info);
+        } else {
+          setUploadedInfo(null);
+        }
+      })
+      .catch(() => setUploadedInfo(null));
+  };
+
+  const handleContractUploaded = (data) => {
+    const info = {
+      loaded: true,
+      filename: data?.document_name || "Uploaded Contract",
+      clauses_count: data?.overall_summary?.total_clauses || data?.clauses?.length || 0,
+    };
+    setUploadedInfo(info);
+    setCorpusSource("uploaded");
+    setSearchData(null);
+  };
+
   useEffect(() => {
     fetchHealth()
       .then((h) => {
@@ -141,10 +166,17 @@ export default function App() {
     fetchRisks()
       .then((r) => setRisks(r.risks || []))
       .catch(() => {});
+    checkUploadedContract();
   }, []);
 
   useEffect(() => {
-    fetchMap(method)
+    if (activeTab === "explore") {
+      checkUploadedContract();
+    }
+  }, [activeTab]);
+
+  useEffect(() => {
+    fetchMap(method, corpusSource)
       .then((data) => {
         setMapData(data);
         if (data?.method_used && data.method_used !== method) {
@@ -152,15 +184,23 @@ export default function App() {
         }
       })
       .catch(() => {});
-  }, [method]);
+  }, [method, corpusSource]);
 
-  const executeSearch = (customSteer = steer, customMethod = method) => {
+  const executeSearch = (customSteer = steer, customMethod = method, customSource = corpusSource) => {
     if (!query.trim()) return;
     setSearchLoading(true);
-    fetchSearch({ query, steer: customSteer, k: 10, method: customMethod })
+    fetchSearch({ query, steer: customSteer, k: 10, method: customMethod, source: customSource })
       .then(setSearchData)
       .catch((err) => console.error("Search failed:", err))
       .finally(() => setSearchLoading(false));
+  };
+
+  const handleCorpusSourceChange = (newSource) => {
+    setCorpusSource(newSource);
+    setSearchData(null);
+    if (query.trim()) {
+      executeSearch(steer, method, newSource);
+    }
   };
 
   const handleSteerChange = (riskId, val) => {
@@ -168,7 +208,7 @@ export default function App() {
     setSteer(nextSteer);
     if (query.trim()) {
       if (debounceTimer.current) clearTimeout(debounceTimer.current);
-      debounceTimer.current = setTimeout(() => executeSearch(nextSteer, method), 300);
+      debounceTimer.current = setTimeout(() => executeSearch(nextSteer, method, corpusSource), 300);
     }
   };
 
@@ -178,12 +218,12 @@ export default function App() {
       emptySteer[r.id] = 0;
     });
     setSteer(emptySteer);
-    if (query.trim()) executeSearch(emptySteer, method);
+    if (query.trim()) executeSearch(emptySteer, method, corpusSource);
   };
 
   const handleMethodChange = (m) => {
     setMethod(m);
-    if (query.trim() && searchData) executeSearch(steer, m);
+    if (query.trim() && searchData) executeSearch(steer, m, corpusSource);
   };
 
   const handleLoginConfirm = () => {
@@ -329,7 +369,14 @@ export default function App() {
           )}
 
           {activeTab === "dashboard" && (
-            <DashboardPage onNavigate={(tab) => setActiveTab(tab)} />
+            <DashboardPage
+              onNavigate={(tab) => setActiveTab(tab)}
+              onContractUploaded={handleContractUploaded}
+              onExploreContract={() => {
+                setCorpusSource("uploaded");
+                setActiveTab("explore");
+              }}
+            />
           )}
 
           {activeTab === "explore" && (
@@ -342,10 +389,14 @@ export default function App() {
                   risks={risks}
                   steer={steer}
                   onSteerChange={handleSteerChange}
-                  onSearch={() => executeSearch(steer, method)}
+                  onSearch={() => executeSearch(steer, method, corpusSource)}
                   onReset={handleReset}
                   warning={searchData?.warning}
                   loading={searchLoading}
+                  corpusSource={corpusSource}
+                  onCorpusSourceChange={handleCorpusSourceChange}
+                  uploadedInfo={uploadedInfo}
+                  onNavigate={setActiveTab}
                 />
                 <SemanticMap
                   mapData={mapData}
@@ -355,6 +406,9 @@ export default function App() {
                   risks={risks}
                   activeSet={activeSet}
                   setActiveSet={setActiveSet}
+                  corpusSource={corpusSource}
+                  onCorpusSourceChange={handleCorpusSourceChange}
+                  uploadedInfo={uploadedInfo}
                 />
                 <ResultList
                   searchData={searchData}

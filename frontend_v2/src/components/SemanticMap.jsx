@@ -19,7 +19,10 @@ function getRobustBounds(vals) {
   return { min: pLow, max: pHigh, center, span };
 }
 
-export default function SemanticMap({ mapData, searchData, method, onMethodChange, risks, activeSet, setActiveSet }) {
+export default function SemanticMap({
+  mapData, searchData, method, onMethodChange, risks, activeSet, setActiveSet,
+  corpusSource = "dataset", onCorpusSourceChange, uploadedInfo,
+}) {
   const canvasRef = useRef(null);
   const wrapperRef = useRef(null);
 
@@ -685,6 +688,34 @@ export default function SemanticMap({ mapData, searchData, method, onMethodChang
     <div className="panel map-panel">
       {/* ── Toolbar ── */}
       <div className="map-toolbar">
+        {/* Corpus Source (Dataset vs Uploaded Contract) */}
+        <div className="toolbar-group">
+          <label>Corpus:</label>
+          <div className="btn-group">
+            <button
+              onClick={() => onCorpusSourceChange && onCorpusSourceChange("dataset")}
+              className={`btn toggle-btn ${corpusSource === "dataset" ? "active" : ""}`}
+              title="CUAD Benchmark Dataset (2,000 clauses)"
+            >
+              CUAD Dataset
+            </button>
+            <button
+              onClick={() => uploadedInfo?.loaded && onCorpusSourceChange && onCorpusSourceChange("uploaded")}
+              className={`btn toggle-btn ${corpusSource === "uploaded" ? "active" : ""}`}
+              disabled={!uploadedInfo?.loaded}
+              title={uploadedInfo?.loaded ? `Uploaded Contract: ${uploadedInfo.filename}` : "Upload a contract on Dashboard first"}
+              style={{
+                borderColor: corpusSource === "uploaded" ? "#16a34a" : undefined,
+                backgroundColor: corpusSource === "uploaded" ? "#16a34a" : undefined,
+                color: corpusSource === "uploaded" ? "#ffffff" : undefined,
+                opacity: uploadedInfo?.loaded ? 1 : 0.5,
+              }}
+            >
+              {uploadedInfo?.loaded ? `Uploaded (${uploadedInfo.clauses_count})` : "Uploaded (None)"}
+            </button>
+          </div>
+        </div>
+
         {/* 2D vs 3D Dimension Switcher */}
         <div className="toolbar-group">
           <label>View:</label>
@@ -887,7 +918,14 @@ export default function SemanticMap({ mapData, searchData, method, onMethodChang
         {/* Interactive Tooltip */}
         {hovered && (
           <div className="map-tooltip" style={{ left: tooltipPos.x, top: tooltipPos.y }}>
-            <div className="tooltip-title">{hovered.contract}</div>
+            <div className="tooltip-title" style={{ display: "flex", justifyContent: "space-between", gap: 6 }}>
+              <span>{hovered.contract}</span>
+              {hovered.page != null && (
+                <span style={{ fontSize: "0.7rem", background: "#f1f5f9", padding: "1px 6px", borderRadius: "4px", color: "#64748b" }}>
+                  Page {hovered.page}
+                </span>
+              )}
+            </div>
             <div className="tooltip-snippet">{hovered.snippet}</div>
             <div style={{ marginTop: 4, display: "flex", gap: 8, fontSize: "0.72rem", color: "#94a3b8" }}>
               <span>X: {hovered.x?.toFixed(2)}</span>

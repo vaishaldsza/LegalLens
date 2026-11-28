@@ -197,6 +197,7 @@ class SearchRequest(BaseModel):
     steer: Dict[str, float] = Field(default_factory=dict)
     k: int = 10
     method: str = "pca"
+    source: Optional[str] = "dataset"  # "dataset" | "uploaded"
 
 
 class LegalAIChatRequest(BaseModel):
@@ -221,6 +222,7 @@ def sanitize_floats(obj):
 
 @app.get("/api/health")
 def health():
+    up = STATE.get("uploaded_contract")
     return {
         "status": "ok",
         "mode": STATE["mode"],
@@ -232,6 +234,25 @@ def health():
         "google_configured": bool(resolve_gemini_api_key()),
         "groq_configured": bool(resolve_groq_api_key()),
         "default_chat_provider": "google",
+        "uploaded_contract_loaded": bool(up),
+        "uploaded_filename": up["filename"] if up else None,
+        "uploaded_clauses_count": len(up.get("clauses", [])) if up else 0,
+    }
+
+
+@app.get("/api/contract/uploaded")
+def get_uploaded_contract_info():
+    """
+    Returns information on whether an uploaded contract is currently in memory
+    ready for Risk Explorer visualization and steering.
+    """
+    up = STATE.get("uploaded_contract")
+    if not up:
+        return {"loaded": False, "filename": None, "total_clauses": 0}
+    return {
+        "loaded": True,
+        "filename": up["filename"],
+        "total_clauses": len(up.get("clauses", [])),
     }
 
 
@@ -245,30 +266,74 @@ def risks():
 
 
 @app.get("/api/map")
-def get_map(method: str = Query("pca", pattern="^(pca|umap)$")):
+def get_map(
+    method: str = Query("pca", pattern="^(pca|umap)$"),
+    source: str = Query("dataset", pattern="^(dataset|uploaded)$"),
+):
     if STATE["mode"] == "mock":
         return get_mock_map(method)
 
     method_used = method if method in STATE["points_2d"] else "pca"
     method_note = "UMAP unavailable, showing PCA" if (method == "umap" and method_used == "pca") else None
-    pts, df = STATE["points_2d"][method_used], STATE["df"]
-    dist = STATE["distortion"].get(method_used)
+
+    # Source selection: dataset (CUAD 2000 sampled) vs uploaded contract clauses
+    use_uploaded = source == "uploaded" and bool(STATE.get("uploaded_contract"))
+    if use_uploaded:
+        up = STATE["uploaded_contract"]
+        pts = up.get("points_2d", {}).get(method_used) if up.get("points_2d") else None
+        if (pts is None or len(pts) == 0) and up.get("embeddings") is not None:
+            if method_used in STATE["projectors"]:
+                try:
+                    pts = STATE["projectors"][method_used].transform(up["embeddings"])
+                    if "points_2d" not in up:
+                        up["points_2d"] = {}
+                    up["points_2d"][method_used] = pts
+                except Exception:
+                    pass
+            if (pts is None or len(pts) == 0) and "pca" in STATE["projectors"]:
+                try:
+                    pts = STATE["projectors"]["pca"].transform(up["embeddings"])
+                    if "points_2d" not in up:
+                        up["points_2d"] = {}
+                    up["points_2d"]["pca"] = pts
+                    method_used = "pca"
+                except Exception:
+                    pass
+        if pts is not None and len(pts) > 0:
+            df = up["df"]
+            dist = None
+            doc_name = up.get("filename", "Uploaded Contract")
+        else:
+            use_uploaded = False
+            pts, df = STATE["points_2d"][method_used], STATE["df"]
+            dist = STATE["distortion"].get(method_used)
+            doc_name = "CUAD Benchmark Corpus"
+    else:
+        pts, df = STATE["points_2d"][method_used], STATE["df"]
+        dist = STATE["distortion"].get(method_used)
+        doc_name = "CUAD Benchmark Corpus"
+
     risk_cols = [r["id"] for r in RISKS_METADATA]
     points = [{
         "id": i,
         "x": round(float(pts[i, 0]), 4),
         "y": round(float(pts[i, 1]), 4),
         "z": round(float(pts[i, 2]), 4) if pts.shape[1] >= 3 else 0.0,
-        "contract": str(row["contract"]),
+        "contract": str(row.get("contract", doc_name)),
         "snippet": str(row["text"])[:200],
         "labels": {r: int(row[r]) for r in risk_cols if r in row},
-        "distortion": round(float(dist[i]), 4) if dist is not None else None,
+        "distortion": round(float(dist[i]), 4) if (dist is not None and i < len(dist)) else None,
+        "page": int(row.get("page", 1)) if "page" in row else 1,
+        "clause_index": int(row.get("clause_index", i + 1)) if "clause_index" in row else (i + 1),
     } for i, row in df.iterrows()]
     return {
         "points": points,
         "method": method,
         "method_used": method_used,
         "method_note": method_note,
+        "source": "uploaded" if use_uploaded else "dataset",
+        "document_name": doc_name,
+        "total_clauses": len(points),
         "mock": False,
         "mock_notice": None,
     }
@@ -280,16 +345,25 @@ def search(req: SearchRequest):
         return get_mock_search(req.query, req.steer, req.k, req.method)
 
     import numpy as np
-    encoder, embs, df, directions, probes = (
-        STATE["encoder"],
-        STATE["embeddings"],
-        STATE["df"],
-        STATE["directions"],
-        STATE["probes"],
-    )
+    encoder = STATE["encoder"]
+    directions = STATE["directions"]
+    probes = STATE["probes"]
+
     method_used = req.method if req.method in STATE["projectors"] else "pca"
     method_note = "UMAP unavailable, showing PCA" if (req.method == "umap" and method_used == "pca") else None
     proj = STATE["projectors"][method_used]
+
+    # Source selection: dataset vs uploaded contract
+    use_uploaded = req.source == "uploaded" and STATE.get("uploaded_contract") and STATE["uploaded_contract"].get("embeddings") is not None
+    if use_uploaded:
+        up = STATE["uploaded_contract"]
+        embs = up["embeddings"]
+        df = up["df"]
+        doc_name = up.get("filename", "Uploaded Contract")
+    else:
+        embs = STATE["embeddings"]
+        df = STATE["df"]
+        doc_name = "CUAD Benchmark Corpus"
 
     q_raw = encoder.encode(req.query, normalize_embeddings=True)
     steer_sum = sum((float(a) * directions[r] for r, a in req.steer.items() if r in directions), np.zeros_like(q_raw))
@@ -297,9 +371,11 @@ def search(req: SearchRequest):
     q_steered = q_raw + steer_sum
     q_steered /= max(float(np.linalg.norm(q_steered)), 1e-12)
 
+    effective_k = min(req.k, len(df))
+
     def rank_q(q):
         sims = embs @ q
-        idx = np.argsort(-sims)[:req.k]
+        idx = np.argsort(-sims)[:effective_k]
         return [int(i) for i in idx], sims[idx]
 
     orig_ids, orig_sims = rank_q(q_raw)
@@ -318,7 +394,9 @@ def search(req: SearchRequest):
             items.append({
                 "id": cid,
                 "text": str(row["text"]),
-                "contract": str(row["contract"]),
+                "contract": str(row.get("contract", doc_name)),
+                "page": int(row.get("page", 1)) if "page" in row else 1,
+                "clause_index": int(row.get("clause_index", cid + 1)) if "clause_index" in row else (cid + 1),
                 "cosine_score": round(float(score), 4),
                 "rank": rank + 1,
                 "risk_probe_scores": p_scores,
@@ -333,10 +411,12 @@ def search(req: SearchRequest):
         "query_point_after": [round(x, 4) for x in proj.transform(q_steered.reshape(1, -1))[0].tolist()],
         "lost": [i for i in orig_ids if i not in steer_ids],
         "gained": [i for i in steer_ids if i not in orig_ids],
-        "overlap_at_k": round(len(set(orig_ids) & set(steer_ids)) / max(1, len(set(orig_ids) | set(steer_ids))), 4),
+        "overlap_at_k": round(len(set(orig_ids) & set(steer_ids)) / max(1, len(set(orig_ids) | set(steer_ids))), 4) if (orig_ids or steer_ids) else 1.0,
         "warning": "large steering strength, quality may degrade" if total_alpha > 1.5 else None,
         "method_used": method_used,
         "method_note": method_note,
+        "source": "uploaded" if use_uploaded else "dataset",
+        "document_name": doc_name,
         "mock": False,
         "mock_notice": None,
     }
@@ -414,9 +494,35 @@ async def upload_and_analyze_contract(file: UploadFile = File(...)):
             encoder=STATE["encoder"],
             directions=STATE["directions"],
             probes=STATE["probes"],
+            projectors=STATE.get("projectors"),
         )
         t_elapsed = round(time.time() - t0, 3)
         results["processing_time_seconds"] = t_elapsed
+
+        # Populate STATE["uploaded_contract"] for 2D/3D Risk Explorer & vector steering
+        import pandas as pd
+        up_embs = results.pop("_embeddings", None)
+        up_pts = results.pop("_points_2d", {})
+
+        up_df = pd.DataFrame([{
+            "text": c["text"],
+            "contract": filename,
+            "page": c.get("page", 1),
+            "clause_index": c.get("clause_index", idx + 1),
+            **{
+                r["id"]: 1 if c.get("probe_scores", {}).get(r["id"], 0) >= 0.35 else 0
+                for r in RISKS_METADATA
+            },
+        } for idx, c in enumerate(results.get("clauses", []))])
+
+        STATE["uploaded_contract"] = {
+            "filename": filename,
+            "clauses": results.get("clauses", []),
+            "df": up_df,
+            "embeddings": up_embs,
+            "points_2d": up_pts,
+        }
+
         results["mock"] = False
         results["mock_notice"] = None
         return sanitize_floats(results)
@@ -704,5 +810,140 @@ def get_study_aggregates():
     except Exception as e:
         traceback.print_exc()
         raise HTTPException(status_code=500, detail=f"Failed to retrieve study aggregates: {str(e)}")
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Resurrect 2026 Problem Statement 6: Ambiguity Identification and Resolution
+# ─────────────────────────────────────────────────────────────────────────────
+
+from backend.ambiguity_engine import (
+    AMBIGUITY_TAXONOMY,
+    detect_contract_ambiguities,
+    apply_user_clarification,
+    compute_clause_diff,
+    analyze_cross_clause_inconsistencies,
+)
+from backend.ambiguity_eval import get_stored_or_run_ambiguity_metrics
+
+
+class AmbiguityDetectRequest(BaseModel):
+    clauses: List[Dict[str, Any]] = Field(default_factory=list)
+    parties: Optional[List[Dict[str, Any]]] = None
+
+
+class AmbiguityClarifyRequest(BaseModel):
+    finding: Dict[str, Any]
+    selected_answer: str
+    custom_intent: Optional[str] = None
+    approved_rewrite_id: Optional[str] = None
+
+
+class RewriteDiffRequest(BaseModel):
+    original_text: str
+    revised_text: str
+
+
+class CrossClauseRequest(BaseModel):
+    clauses: List[Dict[str, Any]] = Field(default_factory=list)
+    parties: Optional[List[Dict[str, Any]]] = None
+
+
+@app.get("/api/ambiguity/taxonomy")
+def get_ambiguity_taxonomy():
+    """
+    Returns the formal 9-category ambiguity taxonomy with metadata, icons, and colors.
+    """
+    return {
+        "status": "ok",
+        "taxonomy": AMBIGUITY_TAXONOMY,
+        "categories_count": len(AMBIGUITY_TAXONOMY),
+    }
+
+
+@app.post("/api/ambiguity/detect")
+def detect_ambiguities(req: AmbiguityDetectRequest):
+    """
+    Analyzes legal contract clauses across 9 ambiguity dimensions:
+    Lexical, Syntactic, Referential, Temporal, Quantitative, Obligation,
+    Conditional, Scope, and Cross-Clause.
+    """
+    try:
+        results = detect_contract_ambiguities(
+            clauses=req.clauses,
+            parties=req.parties,
+        )
+        return sanitize_floats(results)
+    except Exception as e:
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"Ambiguity detection failed: {str(e)}")
+
+
+@app.post("/api/ambiguity/clarify")
+def clarify_ambiguity(req: AmbiguityClarifyRequest):
+    """
+    Clarification Engine Endpoint:
+    Accepts user-provided clarification answers and updates the active interpretation,
+    clarification status, and suggested rewrites accordingly.
+    """
+    try:
+        updated_finding = apply_user_clarification(
+            ambiguity_finding=req.finding,
+            selected_answer=req.selected_answer,
+            custom_intent=req.custom_intent,
+            approved_rewrite_id=req.approved_rewrite_id,
+        )
+        return sanitize_floats(updated_finding)
+    except Exception as e:
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"Clarification update failed: {str(e)}")
+
+
+@app.post("/api/ambiguity/rewrite-diff")
+def compute_rewrite_diff(req: RewriteDiffRequest):
+    """
+    Clause Rewrite Studio Diff Endpoint:
+    Computes precise token-level character and word diffs comparing
+    original contract text with revised wording.
+    """
+    try:
+        diff_res = compute_clause_diff(req.original_text, req.revised_text)
+        return sanitize_floats(diff_res)
+    except Exception as e:
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"Diff calculation failed: {str(e)}")
+
+
+@app.post("/api/ambiguity/cross-clause")
+def evaluate_cross_clause(req: CrossClauseRequest):
+    """
+    Cross-Clause Analysis Endpoint:
+    Identifies conflicting provisions across sections, undefined capitalized terms,
+    inconsistent deadlines, and unclear responsibilities (passive voice without actors).
+    """
+    try:
+        res = analyze_cross_clause_inconsistencies(
+            clauses=req.clauses,
+            parties=req.parties,
+        )
+        return sanitize_floats(res)
+    except Exception as e:
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"Cross-clause analysis failed: {str(e)}")
+
+
+@app.get("/api/ambiguity/eval")
+def get_ambiguity_evaluation():
+    """
+    Ambiguity Evaluation Benchmark Endpoint:
+    Compares Manual Legal Review vs Conventional Zero-Shot LLM vs LegalLens
+    across Precision, Recall, F1, FPR, Resolution Success Rate, and Time.
+    """
+    try:
+        metrics = get_stored_or_run_ambiguity_metrics()
+        return sanitize_floats(metrics)
+    except Exception as e:
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"Failed to fetch ambiguity metrics: {str(e)}")
+
 
 

@@ -20,7 +20,8 @@ async function request(path, options = {}) {
 
 export const fetchHealth = () => request("/api/health");
 export const fetchRisks = () => request("/api/risks");
-export const fetchMap = (method = "pca") => request(`/api/map?method=${method}`);
+export const fetchMap = (method = "pca", source = "dataset") => request(`/api/map?method=${method}&source=${source}`);
+export const fetchUploadedContractInfo = () => request("/api/contract/uploaded");
 export const fetchSearch = (body) => request("/api/search", { method: "POST", body: JSON.stringify(body) });
 export const fetchEval = () => request("/api/eval");
 export const fetchFaithfulness = () => request("/api/faithfulness");
@@ -213,4 +214,52 @@ export const submitStudyTrial = (data) =>
  */
 export const fetchStudyAggregates = () =>
   request("/api/knowledge/study/aggregates");
+
+/**
+ * Resurrect 2026 Problem Statement 6: Ambiguity Identification and Resolution APIs
+ */
+
+export const fetchAmbiguityTaxonomy = () =>
+  request("/api/ambiguity/taxonomy");
+
+export const detectAmbiguities = ({ clauses = [], parties = null }) =>
+  request("/api/ambiguity/detect", {
+    method: "POST",
+    body: JSON.stringify({ clauses, parties }),
+  });
+
+export const clarifyAmbiguity = ({
+  finding,
+  selectedAnswer,
+  customIntent = null,
+  approvedRewriteId = null,
+}) =>
+  request("/api/ambiguity/clarify", {
+    method: "POST",
+    body: JSON.stringify({
+      finding,
+      selected_answer: selectedAnswer,
+      custom_intent: customIntent,
+      approved_rewrite_id: approvedRewriteId,
+    }),
+  });
+
+export const computeRewriteDiff = ({ originalText, revisedText }) =>
+  request("/api/ambiguity/rewrite-diff", {
+    method: "POST",
+    body: JSON.stringify({
+      original_text: originalText,
+      revised_text: revisedText,
+    }),
+  });
+
+export const fetchCrossClauseAnalysis = ({ clauses = [], parties = null }) =>
+  request("/api/ambiguity/cross-clause", {
+    method: "POST",
+    body: JSON.stringify({ clauses, parties }),
+  });
+
+export const fetchAmbiguityEvaluation = () =>
+  request("/api/ambiguity/eval");
+
 

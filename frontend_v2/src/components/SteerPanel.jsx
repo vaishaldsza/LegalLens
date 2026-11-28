@@ -8,6 +8,7 @@ const EXAMPLE_QUERIES = [
 
 export default function SteerPanel({
   query, setQuery, risks, steer, onSteerChange, onSearch, onReset, warning, loading,
+  corpusSource = "dataset", onCorpusSourceChange, uploadedInfo, onNavigate,
 }) {
   return (
     <div className="panel steer-panel">
@@ -18,6 +19,79 @@ export default function SteerPanel({
         </svg>
         Search & Steering
       </h3>
+
+      {/* Corpus Source Switcher */}
+      <div style={{ marginBottom: "14px", padding: "10px", background: "#f8fafc", borderRadius: "10px", border: "1px solid #e2e8f0" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
+          <span style={{ fontSize: "0.76rem", fontWeight: 700, color: "#475569", textTransform: "uppercase", letterSpacing: "0.05em" }}>
+            Target Corpus:
+          </span>
+          {corpusSource === "uploaded" && (
+            <span style={{ fontSize: "0.72rem", background: "#dcfce7", color: "#166534", padding: "2px 8px", borderRadius: "999px", fontWeight: 600 }}>
+              Active Contract
+            </span>
+          )}
+        </div>
+        <div style={{ display: "flex", gap: "6px" }}>
+          <button
+            type="button"
+            onClick={() => onCorpusSourceChange && onCorpusSourceChange("dataset")}
+            style={{
+              flex: 1,
+              padding: "6px 8px",
+              fontSize: "0.76rem",
+              fontWeight: 600,
+              borderRadius: "6px",
+              border: "1px solid",
+              borderColor: corpusSource === "dataset" ? "#2563eb" : "#cbd5e1",
+              background: corpusSource === "dataset" ? "#2563eb" : "#ffffff",
+              color: corpusSource === "dataset" ? "#ffffff" : "#475569",
+              cursor: "pointer",
+              transition: "all 0.15s ease",
+            }}
+          >
+            📚 CUAD (2,000)
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              if (uploadedInfo?.loaded) {
+                onCorpusSourceChange && onCorpusSourceChange("uploaded");
+              } else if (onNavigate) {
+                onNavigate("dashboard");
+              }
+            }}
+            title={uploadedInfo?.loaded ? `Explore ${uploadedInfo.filename}` : "Upload a contract on Dashboard first"}
+            style={{
+              flex: 1,
+              padding: "6px 8px",
+              fontSize: "0.76rem",
+              fontWeight: 600,
+              borderRadius: "6px",
+              border: "1px solid",
+              borderColor: corpusSource === "uploaded" ? "#16a34a" : "#cbd5e1",
+              background: corpusSource === "uploaded" ? "#16a34a" : uploadedInfo?.loaded ? "#f0fdf4" : "#f1f5f9",
+              color: corpusSource === "uploaded" ? "#ffffff" : uploadedInfo?.loaded ? "#166534" : "#94a3b8",
+              cursor: "pointer",
+              transition: "all 0.15s ease",
+            }}
+          >
+            {uploadedInfo?.loaded
+              ? `📄 Uploaded (${uploadedInfo.clauses_count || 0})`
+              : "📄 Uploaded (None)"}
+          </button>
+        </div>
+        {corpusSource === "uploaded" && uploadedInfo?.filename && (
+          <div style={{ marginTop: "6px", fontSize: "0.72rem", color: "#64748b", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+            Viewing: <strong style={{ color: "#0f172a" }}>{uploadedInfo.filename}</strong>
+          </div>
+        )}
+        {!uploadedInfo?.loaded && corpusSource === "dataset" && (
+          <div style={{ marginTop: "6px", fontSize: "0.72rem", color: "#94a3b8" }}>
+            Want to explore your own contract? <button type="button" onClick={() => onNavigate && onNavigate("dashboard")} style={{ background: "none", border: "none", color: "#2563eb", cursor: "pointer", padding: 0, textDecoration: "underline", fontSize: "0.72rem" }}>Upload on Dashboard</button>
+          </div>
+        )}
+      </div>
 
       <form onSubmit={(e) => { e.preventDefault(); onSearch(); }} className="search-form">
         <textarea
