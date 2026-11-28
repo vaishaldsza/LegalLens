@@ -1,4 +1,5 @@
 import React from "react";
+import { API_BASE } from "../api";
 
 export default function Banner({ health, error }) {
   if (error) {
@@ -10,7 +11,7 @@ export default function Banner({ health, error }) {
             <line x1="12" y1="8" x2="12" y2="12" />
             <line x1="12" y1="16" x2="12.01" y2="16" />
           </svg>
-          Backend Unreachable: Cannot connect to http://localhost:8000
+          Backend Unreachable: Cannot connect to {API_BASE}
         </div>
         <div style={{ marginTop: 6, fontSize: "0.82rem" }}>
           Start the backend with: <code>python -m uvicorn backend.main:app --port 8000</code> (run from the folder that contains clauses.parquet)

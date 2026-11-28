@@ -1,22 +1,81 @@
-import json, time, traceback
+import json
+import os
+import time
+import traceback
 from pathlib import Path
-from typing import Dict, List, Optional
-from fastapi import FastAPI, Query
+from typing import Any, Dict, List, Optional
+from dotenv import load_dotenv
+
+# Load local environment variables from .env
+load_dotenv()
+
+from fastapi import FastAPI, Query, File, UploadFile, HTTPException, Header
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
-from backend.mock import RISKS_METADATA, MOCK_NOTICE, get_mock_map, get_mock_search, get_mock_eval, get_mock_faithfulness
 
-app = FastAPI(title="LegalLens Backend", version="1.0.0")
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["http://localhost:3000", "http://localhost:5173"],
-    allow_credentials=True, allow_methods=["*"], allow_headers=["*"],
+from backend.mock import (
+    RISKS_METADATA,
+    MOCK_NOTICE,
+    get_mock_map,
+    get_mock_search,
+    get_mock_eval,
+    get_mock_faithfulness,
+)
+from backend.contract_parser import (
+    extract_text_from_pdf,
+    extract_text_from_docx,
+    extract_text_from_txt,
+    segment_into_clauses,
+    analyze_contract_clauses,
+    check_ocr_availability,
+)
+from backend.gemini_service import (
+    ask_legal_gemini,
+    resolve_gemini_api_key,
+    CANDIDATE_MODELS as GEMINI_MODELS,
+)
+from backend.groq_service import (
+    ask_legal_groq,
+    resolve_groq_api_key,
+    CANDIDATE_MODELS as GROQ_MODELS,
 )
 
+app = FastAPI(
+    title="LegalLens Backend",
+    version="2.3.0",
+    description="Steerable Semantic Space for Contract Risk Exploration and Dual-Provider Intelligence (Google & Groq)",
+)
+
+# Robust CORS Configuration supporting dev servers and configurable origins
+allowed_origins_env = os.getenv(
+    "ALLOWED_ORIGINS",
+    "http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000,http://127.0.0.1:3000",
+)
+allowed_origins = [orig.strip() for orig in allowed_origins_env.split(",") if orig.strip()]
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=allowed_origins if "*" not in allowed_origins else ["*"],
+    allow_origin_regex=r"http://(localhost|127\.0\.0\.1):(5173|3000|8000).*",
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+MAX_FILE_SIZE = 25 * 1024 * 1024  # 25 MB max document upload size
+
 STATE = {
-    "mode": "mock", "mock_reason": None, "missing": [], "df": None, "embeddings": None,
-    "directions": None, "probes": None, "encoder": None, "projectors": {},
-    "points_2d": {}, "distortion": {},
+    "mode": "mock",
+    "mock_reason": None,
+    "missing": [],
+    "df": None,
+    "embeddings": None,
+    "directions": None,
+    "probes": None,
+    "encoder": None,
+    "projectors": {},
+    "points_2d": {},
+    "distortion": {},
 }
 
 
@@ -48,7 +107,8 @@ def load_real_artifacts():
         "results/probes.joblib": Path("results/probes.joblib"),
     }
     for name, path in p_map.items():
-        if not path.exists(): missing.append(name)
+        if not path.exists():
+            missing.append(name)
 
     try:
         import numpy as np
@@ -94,7 +154,14 @@ def load_real_artifacts():
             pass
 
         STATE["encoder"] = SentenceTransformer("all-MiniLM-L6-v2")
-        STATE.update({"df": sub_df, "embeddings": embs, "directions": directions, "probes": probes, "mode": "real", "mock_reason": None})
+        STATE.update({
+            "df": sub_df,
+            "embeddings": embs,
+            "directions": directions,
+            "probes": probes,
+            "mode": "real",
+            "mock_reason": None,
+        })
 
         # Warm-up: encode query, run steered search, transform query point with projectors
         t_w0 = time.time()
@@ -113,7 +180,7 @@ def load_real_artifacts():
                 _ = STATE["projectors"][p_name].transform(q_warm.reshape(1, -1))
                 _ = STATE["projectors"][p_name].transform(q_steered.reshape(1, -1))
         t_w1 = time.time()
-        print(f"[LegalLens] Warm-up finished in {t_w1 - t_w0:.3f}s")
+        print(f"[LegalLens] Real artifacts loaded & warm-up finished in {t_w1 - t_w0:.3f}s")
     except Exception as e:
         traceback.print_exc()
         reason = f"{type(e).__name__}: {str(e)}"
@@ -121,7 +188,8 @@ def load_real_artifacts():
 
 
 @app.on_event("startup")
-def startup(): load_real_artifacts()
+def startup():
+    load_real_artifacts()
 
 
 class SearchRequest(BaseModel):
@@ -131,18 +199,49 @@ class SearchRequest(BaseModel):
     method: str = "pca"
 
 
+class LegalAIChatRequest(BaseModel):
+    message: str
+    history: List[Dict[str, str]] = Field(default_factory=list)
+    api_key: Optional[str] = None
+    provider: Optional[str] = "google"  # Defaults to google, supports "google" and "groq"
+    model: Optional[str] = None
+    contract_context: Optional[str] = None
+
+
+def sanitize_floats(obj):
+    import math
+    if isinstance(obj, float):
+        return None if (math.isnan(obj) or math.isinf(obj)) else obj
+    if isinstance(obj, dict):
+        return {k: sanitize_floats(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [sanitize_floats(v) for v in obj]
+    return obj
+
+
 @app.get("/api/health")
 def health():
     return {
-        "status": "ok", "mode": STATE["mode"], "mock_reason": STATE["mock_reason"],
-        "missing": STATE["missing"], "mock": STATE["mode"] == "mock",
+        "status": "ok",
+        "mode": STATE["mode"],
+        "mock_reason": STATE["mock_reason"],
+        "missing": STATE["missing"],
+        "mock": STATE["mode"] == "mock",
         "mock_notice": MOCK_NOTICE if STATE["mode"] == "mock" else None,
+        "ocr_available": check_ocr_availability(),
+        "google_configured": bool(resolve_gemini_api_key()),
+        "groq_configured": bool(resolve_groq_api_key()),
+        "default_chat_provider": "google",
     }
 
 
 @app.get("/api/risks")
 def risks():
-    return {"risks": RISKS_METADATA, "mock": STATE["mode"] == "mock", "mock_notice": MOCK_NOTICE if STATE["mode"] == "mock" else None}
+    return {
+        "risks": RISKS_METADATA,
+        "mock": STATE["mode"] == "mock",
+        "mock_notice": MOCK_NOTICE if STATE["mode"] == "mock" else None,
+    }
 
 
 @app.get("/api/map")
@@ -156,15 +255,22 @@ def get_map(method: str = Query("pca", pattern="^(pca|umap)$")):
     dist = STATE["distortion"].get(method_used)
     risk_cols = [r["id"] for r in RISKS_METADATA]
     points = [{
-        "id": i, "x": round(float(pts[i, 0]), 4), "y": round(float(pts[i, 1]), 4),
+        "id": i,
+        "x": round(float(pts[i, 0]), 4),
+        "y": round(float(pts[i, 1]), 4),
         "z": round(float(pts[i, 2]), 4) if pts.shape[1] >= 3 else 0.0,
-        "contract": str(row["contract"]), "snippet": str(row["text"])[:200],
+        "contract": str(row["contract"]),
+        "snippet": str(row["text"])[:200],
         "labels": {r: int(row[r]) for r in risk_cols if r in row},
         "distortion": round(float(dist[i]), 4) if dist is not None else None,
     } for i, row in df.iterrows()]
     return {
-        "points": points, "method": method, "method_used": method_used,
-        "method_note": method_note, "mock": False, "mock_notice": None,
+        "points": points,
+        "method": method,
+        "method_used": method_used,
+        "method_note": method_note,
+        "mock": False,
+        "mock_notice": None,
     }
 
 
@@ -174,7 +280,13 @@ def search(req: SearchRequest):
         return get_mock_search(req.query, req.steer, req.k, req.method)
 
     import numpy as np
-    encoder, embs, df, directions, probes = STATE["encoder"], STATE["embeddings"], STATE["df"], STATE["directions"], STATE["probes"]
+    encoder, embs, df, directions, probes = (
+        STATE["encoder"],
+        STATE["embeddings"],
+        STATE["df"],
+        STATE["directions"],
+        STATE["probes"],
+    )
     method_used = req.method if req.method in STATE["projectors"] else "pca"
     method_note = "UMAP unavailable, showing PCA" if (req.method == "umap" and method_used == "pca") else None
     proj = STATE["projectors"][method_used]
@@ -197,11 +309,20 @@ def search(req: SearchRequest):
         items = []
         for rank, (cid, score) in enumerate(zip(ids, sims)):
             row, c_emb = df.iloc[cid], embs[cid].reshape(1, -1)
-            p_scores = {r["id"]: round(float(probes[r["id"]].predict_proba(c_emb)[0, 1]), 4) if r["id"] in probes else None for r in RISKS_METADATA}
+            p_scores = {
+                r["id"]: round(float(probes[r["id"]].predict_proba(c_emb)[0, 1]), 4)
+                if r["id"] in probes
+                else None
+                for r in RISKS_METADATA
+            }
             items.append({
-                "id": cid, "text": str(row["text"]), "contract": str(row["contract"]),
-                "cosine_score": round(float(score), 4), "rank": rank + 1,
-                "risk_probe_scores": p_scores, "rank_change": (other_ids.index(cid) - rank) if cid in other_ids else None,
+                "id": cid,
+                "text": str(row["text"]),
+                "contract": str(row["contract"]),
+                "cosine_score": round(float(score), 4),
+                "rank": rank + 1,
+                "risk_probe_scores": p_scores,
+                "rank_change": (other_ids.index(cid) - rank) if cid in other_ids else None,
             })
         return items
 
@@ -214,43 +335,328 @@ def search(req: SearchRequest):
         "gained": [i for i in steer_ids if i not in orig_ids],
         "overlap_at_k": round(len(set(orig_ids) & set(steer_ids)) / max(1, len(set(orig_ids) | set(steer_ids))), 4),
         "warning": "large steering strength, quality may degrade" if total_alpha > 1.5 else None,
-        "method_used": method_used, "method_note": method_note,
-        "mock": False, "mock_notice": None,
+        "method_used": method_used,
+        "method_note": method_note,
+        "mock": False,
+        "mock_notice": None,
     }
 
 
-def sanitize_floats(obj):
-    import math
-    if isinstance(obj, float):
-        return None if (math.isnan(obj) or math.isinf(obj)) else obj
-    if isinstance(obj, dict):
-        return {k: sanitize_floats(v) for k, v in obj.items()}
-    if isinstance(obj, list):
-        return [sanitize_floats(v) for v in obj]
-    return obj
+@app.post("/api/upload")
+@app.post("/api/analyze-contract")
+async def upload_and_analyze_contract(file: UploadFile = File(...)):
+    """
+    Contract Upload and Risk Intelligence Analysis Endpoint.
+    """
+    filename = file.filename or "uploaded_contract"
+    ext = Path(filename).suffix.lower()
+
+    if ext not in [".pdf", ".docx", ".doc", ".txt"]:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported file format '{ext}'. Supported formats are: PDF (.pdf), Word (.docx, .doc), Text (.txt)",
+        )
+
+    file_bytes = await file.read()
+    if len(file_bytes) == 0:
+        raise HTTPException(status_code=400, detail="Uploaded file is empty.")
+
+    if len(file_bytes) > MAX_FILE_SIZE:
+        raise HTTPException(
+            status_code=413,
+            detail=f"File exceeds maximum allowed size of 25 MB ({len(file_bytes) / (1024 * 1024):.1f} MB uploaded).",
+        )
+
+    try:
+        if ext == ".pdf":
+            pages_data, metadata = extract_text_from_pdf(file_bytes)
+        elif ext in [".docx", ".doc"]:
+            pages_data, metadata = extract_text_from_docx(file_bytes)
+        else:
+            pages_data, metadata = extract_text_from_txt(file_bytes)
+    except ValueError as ve:
+        err_str = str(ve)
+        if "SCANNED_PDF_NO_OCR" in err_str:
+            raise HTTPException(
+                status_code=422,
+                detail={
+                    "error_type": "SCANNED_PDF_NO_OCR",
+                    "message": "Scanned document detected with no selectable digital text. Optical Character Recognition (OCR) is unavailable on this host server. Please upload a digital PDF or a Word document with selectable text.",
+                    "ocr_available": False,
+                },
+            )
+        raise HTTPException(status_code=422, detail=f"Document parsing error: {err_str}")
+    except Exception as e:
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"Failed to parse document: {str(e)}")
+
+    try:
+        clauses = segment_into_clauses(pages_data)
+    except Exception as e:
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"Failed to segment clauses: {str(e)}")
+
+    if STATE["mode"] != "real" or STATE["encoder"] is None:
+        load_real_artifacts()
+
+    if STATE["mode"] != "real" or STATE["encoder"] is None:
+        raise HTTPException(
+            status_code=503,
+            detail=f"ML Engine is unavailable. Reason: {STATE.get('mock_reason', 'Models not initialized')}",
+        )
+
+    try:
+        t0 = time.time()
+        results = analyze_contract_clauses(
+            filename=filename,
+            clauses=clauses,
+            metadata=metadata,
+            encoder=STATE["encoder"],
+            directions=STATE["directions"],
+            probes=STATE["probes"],
+        )
+        t_elapsed = round(time.time() - t0, 3)
+        results["processing_time_seconds"] = t_elapsed
+        results["mock"] = False
+        results["mock_notice"] = None
+        return sanitize_floats(results)
+    except Exception as e:
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"ML analysis error: {str(e)}")
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Dual-Provider Legal AI Assistant Endpoints (Google Gemini API & Groq API)
+# ─────────────────────────────────────────────────────────────────────────────
+
+@app.get("/api/legal-ai/status")
+def get_legal_ai_status(
+    api_key: Optional[str] = Query(None),
+    provider: Optional[str] = Query("google"),
+):
+    """
+    Returns the operational status of the Legal AI Consultant service
+    for both Google Gemini (default) and Groq.
+    """
+    google_key = resolve_gemini_api_key(provided_key=api_key if provider in ["google", "gemini"] else None)
+    groq_key = resolve_groq_api_key(provided_key=api_key if provider == "groq" else None)
+
+    return {
+        "status": "ok",
+        "default_provider": "google",
+        "active_provider": provider if provider in ["google", "groq", "gemini"] else "google",
+        "providers": {
+            "google": {
+                "name": "Google Gemini",
+                "has_key": bool(google_key),
+                "has_server_key": bool(os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")),
+                "default_model": "gemini-3.5-flash",
+                "candidate_models": GEMINI_MODELS,
+            },
+            "groq": {
+                "name": "Groq Llama",
+                "has_key": bool(groq_key),
+                "has_server_key": bool(os.getenv("GROQ_API_KEY")),
+                "default_model": "openai/gpt-oss-20b",
+                "candidate_models": GROQ_MODELS,
+            },
+        },
+    }
+
+
+@app.post("/api/legal-ai/chat")
+async def legal_ai_chat(
+    req: LegalAIChatRequest,
+    x_gemini_api_key: Optional[str] = Header(None, alias="X-Gemini-Api-Key"),
+    x_groq_api_key: Optional[str] = Header(None, alias="X-Groq-Api-Key"),
+):
+    """
+    Dual-Provider Legal AI Chat Endpoint:
+    - Default: Google Gemini API (gemini-2.5-flash)
+    - Also supports: Groq API (llama-3.3-70b-versatile)
+    """
+    provider = (req.provider or "google").lower()
+
+    if provider in ["google", "gemini"]:
+        key = resolve_gemini_api_key(provided_key=req.api_key, header_key=x_gemini_api_key)
+        if not key:
+            raise HTTPException(
+                status_code=400,
+                detail={
+                    "error_type": "GEMINI_API_KEY_REQUIRED",
+                    "provider": "google",
+                    "message": (
+                        "Google Gemini API Key is required. "
+                        "Please enter your key in the Legal AI settings or set GEMINI_API_KEY in the .env file."
+                    ),
+                },
+            )
+
+        try:
+            response_data = ask_legal_gemini(
+                message=req.message,
+                history=req.history,
+                api_key=key,
+                model_name=req.model,
+                contract_context=req.contract_context,
+            )
+            return {
+                "status": "ok",
+                "provider": "google",
+                "reply": response_data["reply"],
+                "model": response_data["model"],
+            }
+        except ValueError as ve:
+            raise HTTPException(status_code=400, detail=str(ve))
+        except Exception as e:
+            traceback.print_exc()
+            raise HTTPException(status_code=502, detail=f"Google Gemini API Error: {str(e)}")
+
+    elif provider == "groq":
+        key = resolve_groq_api_key(provided_key=req.api_key, header_key=x_groq_api_key)
+        if not key:
+            raise HTTPException(
+                status_code=400,
+                detail={
+                    "error_type": "GROQ_API_KEY_REQUIRED",
+                    "provider": "groq",
+                    "message": (
+                        "Groq API Key is required. "
+                        "Please enter your Groq key in the Legal AI settings or set GROQ_API_KEY in the .env file."
+                    ),
+                },
+            )
+
+        try:
+            response_data = ask_legal_groq(
+                message=req.message,
+                history=req.history,
+                api_key=key,
+                model_name=req.model,
+                contract_context=req.contract_context,
+            )
+            return {
+                "status": "ok",
+                "provider": "groq",
+                "reply": response_data["reply"],
+                "model": response_data["model"],
+            }
+        except ValueError as ve:
+            raise HTTPException(status_code=400, detail=str(ve))
+        except Exception as e:
+            traceback.print_exc()
+            raise HTTPException(status_code=502, detail=f"Groq API Error: {str(e)}")
+
+    else:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unknown provider '{provider}'. Supported providers are 'google' and 'groq'.",
+        )
 
 
 @app.get("/api/eval")
 def get_eval():
-    if STATE["mode"] == "mock": return get_mock_eval()
+    if STATE["mode"] == "mock":
+        return get_mock_eval()
     res_dir = Path("results")
     out, missing = {}, []
     for fname in ["metrics.json", "retrieval_metrics.json", "faithfulness_metrics.json", "stsb_metrics.json"]:
         fpath = res_dir / fname
         if fpath.exists():
-            with open(fpath, "r") as f: out[fname] = json.load(f)
-        else: missing.append(fname)
-    if missing: out["note"] = f"Missing files: {', '.join(missing)}"
+            with open(fpath, "r") as f:
+                out[fname] = json.load(f)
+        else:
+            missing.append(fname)
+    if missing:
+        out["note"] = f"Missing files: {', '.join(missing)}"
     out["mock"], out["mock_notice"] = False, None
     return sanitize_floats(out)
 
 
 @app.get("/api/faithfulness")
 def get_faithfulness():
-    if STATE["mode"] == "mock": return get_mock_faithfulness()
+    if STATE["mode"] == "mock":
+        return get_mock_faithfulness()
     fpath = Path("results/faithfulness_metrics.json")
     if fpath.exists():
-        with open(fpath, "r") as f: data = json.load(f)
+        with open(fpath, "r") as f:
+            data = json.load(f)
         data["mock"], data["mock_notice"] = False, None
         return sanitize_floats(data)
     return {"note": "faithfulness_metrics.json not found", "mock": False, "mock_notice": None}
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Resurrect 2026 Problem Statement 1: Rapid Knowledge Internalization Endpoints
+# ─────────────────────────────────────────────────────────────────────────────
+
+class GroundedAskRequest(BaseModel):
+    query: str
+    clauses: List[Dict[str, Any]] = Field(default_factory=list)
+    provider: Optional[str] = "google"
+    api_key: Optional[str] = None
+    model: Optional[str] = None
+
+
+@app.post("/api/knowledge/ask")
+def grounded_knowledge_ask(
+    req: GroundedAskRequest,
+    x_gemini_api_key: Optional[str] = Header(None, alias="X-Gemini-Api-Key"),
+    x_groq_api_key: Optional[str] = Header(None, alias="X-Groq-Api-Key"),
+):
+    """
+    Evidence-Based AI Assistant:
+    Answers user questions strictly grounded in original contract clauses with exact page references.
+    """
+    from backend.knowledge_engine import answer_evidence_grounded_question
+
+    provider = (req.provider or "google").lower()
+    api_key = req.api_key
+    if not api_key:
+        if provider in ["google", "gemini"]:
+            api_key = resolve_gemini_api_key(header_key=x_gemini_api_key)
+        elif provider == "groq":
+            api_key = resolve_groq_api_key(header_key=x_groq_api_key)
+
+    try:
+        ans = answer_evidence_grounded_question(
+            query=req.query,
+            clauses=req.clauses,
+            encoder=STATE.get("encoder"),
+            provider=provider,
+            api_key=api_key,
+            model=req.model,
+        )
+        return sanitize_floats(ans)
+    except Exception as e:
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"Grounded Q&A failed: {str(e)}")
+
+
+class EvaluationRequest(BaseModel):
+    clauses: List[Dict[str, Any]] = Field(default_factory=list)
+    obligations: List[Dict[str, Any]] = Field(default_factory=list)
+    relationships: Dict[str, Any] = Field(default_factory=dict)
+
+
+@app.post("/api/knowledge/evaluate")
+def evaluate_internalization(req: EvaluationRequest):
+    """
+    Evaluation framework comparing:
+    1. Original Raw Contract Document
+    2. Conventional AI Summary
+    3. LegalLens Knowledge Understanding Platform
+    """
+    from backend.knowledge_engine import compute_rapid_internalization_evaluation
+
+    try:
+        eval_res = compute_rapid_internalization_evaluation(
+            clauses=req.clauses,
+            obligations=req.obligations,
+            relationships=req.relationships,
+        )
+        return sanitize_floats(eval_res)
+    except Exception as e:
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"Evaluation failed: {str(e)}")
+

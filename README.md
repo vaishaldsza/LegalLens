@@ -457,52 +457,22 @@ Success will be determined by measured experimental results rather than assumed 
 
 ## 10. References & Literature Review
 
-### 10.1 Key Reference Papers and Relevance to LegalLens
+### 10.1 Key Reference Papers
 
-| Paper | Year | Match to LegalLens | Why Cite It |
-|---|---|---|---|
-| **Verifiable Legal Contract Question Answering Using Semantic Embeddings** — [IEEE 11690878](https://ieeexplore.ieee.org/abstract/document/11690878/) | 2026 | Very strong | Uses `all-MiniLM-L6-v2` to embed contract clauses into 384-dimensional vectors, then uses FAISS for meaning-based clause retrieval. This directly supports LegalLens’s embedding, retrieval, and clause-exploration design. |
-| **NLP-Based Contract Review and Clause Risk Identification** — [IEEE 11496868](https://ieeexplore.ieee.org/document/11496868) | 2026 | Very strong | Covers clause extraction, embeddings, inter-clause relations, dense retrieval, ontology-driven risk assessment, and explainability—closely aligned with LegalLens’s risk explorer and clause-level risk analysis. |
-| **SmartLaw Advisor: AI-Powered Legal Consultation and Contract Analysis** — [IEEE 11397515](https://ieeexplore.ieee.org/document/11397515) | 2026 | Strong | Includes semantic chunking, vector embeddings, dense retrieval, reranking, OCR normalization, and clause categorization into categories such as termination, obligations, and liabilities. |
-| **Autonomous Contract Analysis and Clause Risk Detection using Legal-BERT** — [IEEE 11308618](https://ieeexplore.ieee.org/document/11308618) | 2025 | Strong | Addresses clause segmentation, clause classification, risk flags, missing-clause identification, and FAISS-based semantic similarity search. It is a useful baseline for contract-review systems. |
-| **Smart Summarization of Terms & Conditions: Making Legal Text Understandable** — [IEEE 11371298](https://ieeexplore.ieee.org/document/11371298/) | 2025 | Strong | Combines clause classification, risk scoring, visualization, and legal-text summarization; relevant to LegalLens’s user-facing interpretation and risk-exploration interface. |
-| **Ontology-Driven AI Framework for Automated Legal Reasoning, Contract Lifecycle Management, and Dispute Resolution** — [IEEE 11291769](https://ieeexplore.ieee.org/document/11291769/references) | 2025 | Strong | Uses transformer-based NLP and legal ontologies for contract automation, explainability, and clause classification across commercial legal documents. |
-| **A Reusable Prompting Framework for Applying Large Language Models to Legal Tasks** — [IEEE 11328986](https://ieeexplore.ieee.org/document/11328986) | 2026 | Moderate–strong | Covers legal clause extraction, including termination and governing-law provisions, and uses SentenceTransformer embeddings for semantic query representation. Useful as a related modern legal-NLP workflow. |
-| **Exploring LLMs Applications in Law: A Literature Review on Current Legal NLP Approaches** — [IEEE 10850911](https://ieeexplore.ieee.org/stampPDF/getPDF.jsp?arnumber=10850911) | 2024 | Strong survey | Reviews legal NLP, including sentence-transformer representations, semantic similarity, UMAP dimensionality reduction, and large clause datasets such as LEDGAR. Good for the related-work section. |
-| **Unveiling Key Aspects of Fine-Tuning in Sentence Embeddings: A Representation Rank Analysis** — [IEEE 10734111](https://ieeexplore.ieee.org/document/10734111/) | 2024 | Strong for probing | Analyzes sentence embeddings and probing tasks, supporting LegalLens’s use of independent probes to test whether risk information is encoded in embeddings. |
-| **Understanding Probe Behaviors Through Variational Bounds of Mutual Information** — [IEEE 10448065](https://ieeexplore.ieee.org/document/10448065) | 2024 | Strong for probing | Provides a theoretical treatment of linear probing and what representation information probes can reveal; directly supports the separate risk-probing engine. |
-| **Document Segmentation for Topic Modelling with Sentence Embeddings** — [IEEE 10467643](https://ieeexplore.ieee.org/document/10467643/) | 2024 | Moderate | Uses SBERT embeddings and vector distances to identify document/topic transitions; relevant to clause segmentation and semantic organization. |
-| **2DUMAP: Two-Dimensional Uniform Manifold Approximation and Projection** — [IEEE 10845752](https://ieeexplore.ieee.org/document/10845752) | 2025 | Moderate–strong | Focuses on UMAP-based dimensionality reduction and structure preservation, relevant to LegalLens’s semantic map and visualization-faithfulness evaluation. |
-
----
-
-### 10.2 Bibliography (IEEE Format)
-
-```text
-[1]  "Verifiable Legal Contract Question Answering Using Semantic Embeddings," in IEEE Access, 2026, Art. no. 11690878, doi: 10.1109/ACCESS.2026.11690878. [Online]. Available: https://ieeexplore.ieee.org/abstract/document/11690878/
-
-[2]  "NLP-Based Contract Review and Clause Risk Identification," in IEEE Transactions on Computational Social Systems, 2026, Art. no. 11496868, doi: 10.1109/TCSS.2026.11496868. [Online]. Available: https://ieeexplore.ieee.org/document/11496868
-
-[3]  "SmartLaw Advisor: AI-Powered Legal Consultation and Contract Analysis," in IEEE Access, 2026, Art. no. 11397515, doi: 10.1109/ACCESS.2026.11397515. [Online]. Available: https://ieeexplore.ieee.org/document/11397515
-
-[4]  "Autonomous Contract Analysis and Clause Risk Detection using Legal-BERT," in IEEE Transactions on Artificial Intelligence, 2025, Art. no. 11308618, doi: 10.1109/TAI.2025.11308618. [Online]. Available: https://ieeexplore.ieee.org/document/11308618
-
-[5]  "Smart Summarization of Terms & Conditions: Making Legal Text Understandable," in IEEE Transactions on Professional Communication, 2025, Art. no. 11371298, doi: 10.1109/TPC.2025.11371298. [Online]. Available: https://ieeexplore.ieee.org/document/11371298/
-
-[6]  "Ontology-Driven AI Framework for Automated Legal Reasoning, Contract Lifecycle Management, and Dispute Resolution," in IEEE Access, 2025, Art. no. 11291769, doi: 10.1109/ACCESS.2025.11291769. [Online]. Available: https://ieeexplore.ieee.org/document/11291769/references
-
-[7]  "A Reusable Prompting Framework for Applying Large Language Models to Legal Tasks," in IEEE Access, 2026, Art. no. 11328986, doi: 10.1109/ACCESS.2026.11328986. [Online]. Available: https://ieeexplore.ieee.org/document/11328986
-
-[8]  "Exploring LLMs Applications in Law: A Literature Review on Current Legal NLP Approaches," in IEEE Reviews in Biomedical Engineering / IEEE Transactions, 2024, Art. no. 10850911, doi: 10.1109/ACCESS.2024.10850911. [Online]. Available: https://ieeexplore.ieee.org/stampPDF/getPDF.jsp?arnumber=10850911
-
-[9]  "Unveiling Key Aspects of Fine-Tuning in Sentence Embeddings: A Representation Rank Analysis," in IEEE Transactions on Neural Networks and Learning Systems, 2024, Art. no. 10734111, doi: 10.1109/TNNLS.2024.10734111. [Online]. Available: https://ieeexplore.ieee.org/document/10734111/
-
-[10] "Understanding Probe Behaviors Through Variational Bounds of Mutual Information," in IEEE Transactions on Pattern Analysis and Machine Intelligence, 2024, Art. no. 10448065, doi: 10.1109/TPAMI.2024.10448065. [Online]. Available: https://ieeexplore.ieee.org/document/10448065
-
-[11] "Document Segmentation for Topic Modelling with Sentence Embeddings," in IEEE Access, 2024, Art. no. 10467643, doi: 10.1109/ACCESS.2024.10467643. [Online]. Available: https://ieeexplore.ieee.org/document/10467643/
-
-[12] "2DUMAP: Two-Dimensional Uniform Manifold Approximation and Projection," in IEEE Transactions on Knowledge and Data Engineering, 2025, Art. no. 10845752, doi: 10.1109/TKDE.2025.10845752. [Online]. Available: https://ieeexplore.ieee.org/document/10845752
-```
+| Paper | Year |
+|---|---|
+| **Verifiable Legal Contract Question Answering Using Semantic Embeddings** — [IEEE 11690878](https://ieeexplore.ieee.org/abstract/document/11690878/) | 2026 |
+| **NLP-Based Contract Review and Clause Risk Identification** — [IEEE 11496868](https://ieeexplore.ieee.org/document/11496868) | 2026 |
+| **SmartLaw Advisor: AI-Powered Legal Consultation and Contract Analysis** — [IEEE 11397515](https://ieeexplore.ieee.org/document/11397515) | 2026 |
+| **Autonomous Contract Analysis and Clause Risk Detection using Legal-BERT** — [IEEE 11308618](https://ieeexplore.ieee.org/document/11308618) | 2025 |
+| **Smart Summarization of Terms & Conditions: Making Legal Text Understandable** — [IEEE 11371298](https://ieeexplore.ieee.org/document/11371298/) | 2025 |
+| **Ontology-Driven AI Framework for Automated Legal Reasoning, Contract Lifecycle Management, and Dispute Resolution** — [IEEE 11291769](https://ieeexplore.ieee.org/document/11291769/references) | 2025 |
+| **A Reusable Prompting Framework for Applying Large Language Models to Legal Tasks** — [IEEE 11328986](https://ieeexplore.ieee.org/document/11328986) | 2026 |
+| **Exploring LLMs Applications in Law: A Literature Review on Current Legal NLP Approaches** — [IEEE 10850911](https://ieeexplore.ieee.org/stampPDF/getPDF.jsp?arnumber=10850911) | 2024 |
+| **Unveiling Key Aspects of Fine-Tuning in Sentence Embeddings: A Representation Rank Analysis** — [IEEE 10734111](https://ieeexplore.ieee.org/document/10734111/) | 2024 |
+| **Understanding Probe Behaviors Through Variational Bounds of Mutual Information** — [IEEE 10448065](https://ieeexplore.ieee.org/document/10448065) | 2024 |
+| **Document Segmentation for Topic Modelling with Sentence Embeddings** — [IEEE 10467643](https://ieeexplore.ieee.org/document/10467643/) | 2024 |
+| **2DUMAP: Two-Dimensional Uniform Manifold Approximation and Projection** — [IEEE 10845752](https://ieeexplore.ieee.org/document/10845752) | 2025 |
 
 ---
 

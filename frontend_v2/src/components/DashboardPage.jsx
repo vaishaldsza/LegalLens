@@ -1,5 +1,13 @@
-import React, { useState, useRef, useCallback } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import { useLanguage } from "../LanguageContext";
+import { uploadContract } from "../api";
+import ContractKnowledgeGraph from "./ContractKnowledgeGraph";
+import ObligationExplorer from "./ObligationExplorer";
+import GuidedExploration from "./GuidedExploration";
+import ClauseRelationships from "./ClauseRelationships";
+import GroundedAssistant from "./GroundedAssistant";
+import KnowledgeCoverage from "./KnowledgeCoverage";
+import InternalizationEval from "./InternalizationEval";
 
 export default function DashboardPage({ onNavigate }) {
   const { t } = useLanguage();
@@ -7,8 +15,29 @@ export default function DashboardPage({ onNavigate }) {
   const [isDragging, setIsDragging] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
-  const [uploadStatusText, setUploadStatusText] = useState("Analyzing...");
-  const [analysisComplete, setAnalysisComplete] = useState(false);
+  const [uploadStatusText, setUploadStatusText] = useState("");
+  const [analysisResult, setAnalysisResult] = useState(null);
+  const [uploadError, setUploadError] = useState(null);
+
+  // Knowledge Internalization UI Tabs (Resurrect 2026 Problem Statement 1)
+  const [activeKnowledgeTab, setActiveKnowledgeTab] = useState("overview");
+  const [cognitiveMode, setCognitiveMode] = useState("plain"); // "plain" vs "expert"
+  const [highlightedClauseIndex, setHighlightedClauseIndex] = useState(null);
+
+  // Clause filtering state for results explorer
+  const [selectedCategoryFilter, setSelectedCategoryFilter] = useState("all");
+  const [selectedSeverityFilter, setSelectedSeverityFilter] = useState("all");
+
+  const handleSelectClause = (clauseIndex) => {
+    setActiveKnowledgeTab("overview");
+    setHighlightedClauseIndex(clauseIndex);
+    setTimeout(() => {
+      const el = document.getElementById(`clause-card-${clauseIndex}`);
+      if (el) {
+        el.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+    }, 120);
+  };
 
   // Camera State
   const [isCameraOpen, setIsCameraOpen] = useState(false);
@@ -17,25 +46,62 @@ export default function DashboardPage({ onNavigate }) {
   const streamRef = useRef(null);
   const fileInputRef = useRef(null);
 
-  // Mobile Scan Modal
+  // Mobile Scan Modal & Toast
   const [showMobileModal, setShowMobileModal] = useState(false);
   const [driveSyncing, setDriveSyncing] = useState(false);
   const [toastMsg, setToastMsg] = useState("");
 
-  // Activity & Playbook states (reflecting user requests)
-  const [recentScans, setRecentScans] = useState([]);
-  const [playbookItems, setPlaybookItems] = useState([]);
+  // Recent Scans & Playbook states (loaded from localStorage)
+  const [recentScans, setRecentScans] = useState(() => {
+    try {
+      const stored = localStorage.getItem("legallens_recent_scans");
+      return stored ? JSON.parse(stored) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const [playbookItems, setPlaybookItems] = useState([
+    {
+      category: "Auto-Renewal",
+      title: "Notice Requirement Redline",
+      snippet: "Require written notice at least 30 days prior via email; convert to month-to-month if unrenewed.",
+    },
+    {
+      category: "Liability",
+      title: "Mutual Damages Cap",
+      snippet: "Total aggregate liability of either party shall not exceed fees paid in prior 12 months.",
+    },
+  ]);
 
   const showToast = (msg) => {
     setToastMsg(msg);
-    setTimeout(() => setToastMsg(""), 3500);
+    setTimeout(() => setToastMsg(""), 4000);
   };
 
   const handleFile = (selected) => {
     if (!selected) return;
+
+    // Validate extension
+    const allowed = [".pdf", ".docx", ".doc", ".txt"];
+    const nameLower = selected.name.toLowerCase();
+    const isAllowed = allowed.some((ext) => nameLower.endsWith(ext));
+
+    if (!isAllowed) {
+      showToast("Unsupported format. Please select a PDF, DOCX, DOC, or TXT file.");
+      return;
+    }
+
+    // Validate size (max 25 MB)
+    if (selected.size > 25 * 1024 * 1024) {
+      showToast("File exceeds 25 MB limit. Please select a smaller contract.");
+      return;
+    }
+
     setFile(selected);
-    setAnalysisComplete(false);
-    showToast(`Loaded: ${selected.name}`);
+    setAnalysisResult(null);
+    setUploadError(null);
+    showToast(`Loaded: ${selected.name} (${(selected.size / 1024).toFixed(1)} KB)`);
   };
 
   const handleDrop = (e) => {
@@ -82,65 +148,148 @@ export default function DashboardPage({ onNavigate }) {
     ctx.drawImage(videoRef.current, 0, 0, canvas.width, canvas.height);
     canvas.toBlob((blob) => {
       if (blob) {
-        const capturedFile = new File([blob], `webcam_scan_${Date.now()}.jpg`, { type: "image/jpeg" });
+        const capturedFile = new File([blob], `webcam_contract_${Date.now()}.png`, { type: "image/png" });
         handleFile(capturedFile);
         closeCamera();
       }
-    }, "image/jpeg", 0.9);
+    }, "image/png", 0.95);
   };
 
-  // Drive Import Simulation / Hook
+  // Sample Contract Import
   const handleDriveImport = () => {
     setDriveSyncing(true);
-    showToast("Connecting to Google Drive...");
+    showToast("Importing sample commercial agreement...");
     setTimeout(() => {
       setDriveSyncing(false);
-      const mockDriveFile = new File(["Sample Contract"], "Commercial_Lease_Agreement_2026.pdf", { type: "application/pdf" });
-      handleFile(mockDriveFile);
-      showToast("Imported from Google Drive: Commercial_Lease_Agreement_2026.pdf");
-    }, 1200);
+      const sampleText = `COMMERCIAL MASTER SERVICES AGREEMENT
+
+1. TERM AND AUTOMATIC RENEWAL
+This Agreement shall commence on the Effective Date and shall automatically renew for consecutive periods of twelve (12) months each, unless either party delivers written notice of non-renewal to the other party at least ninety (90) days prior to the expiration of the then-current term.
+
+2. TERMINATION FOR CONVENIENCE
+Company may terminate this Agreement without cause at any time upon thirty (30) days prior written notice. Service Provider may terminate only upon one hundred eighty (180) days advance notice.
+
+3. INDEMNITY AND UNLIMITED LIABILITY
+Service Provider agrees to indemnify, defend, and hold harmless Company from and against any and all claims, liabilities, losses, damages, and expenses without any limitation of liability or aggregate damage cap whatsoever.
+
+4. DEFAULT PENALTY AND LIQUIDATED DAMAGES
+In the event Service Provider fails to deliver the deliverables within the specified milestone schedule, Service Provider shall pay as agreed liquidated damages a sum of $2,500 per business day of delay.
+
+5. NON-COMPETE AND EXCLUSIVITY
+During the term of this Agreement and for a period of twenty-four (24) months following termination, Service Provider shall not directly or indirectly provide consulting, technology, or commercial services to any enterprise in direct or indirect competition with Company.`;
+
+      const sampleFile = new File([sampleText], "Enterprise_SaaS_Master_Agreement.txt", { type: "text/plain" });
+      handleFile(sampleFile);
+      showToast("Loaded sample contract: Enterprise_SaaS_Master_Agreement.txt");
+    }, 700);
   };
 
-  // Analyze Contract Handler
-  const handleAnalyze = () => {
+  // Real Contract Analysis Handler calling FastAPI backend
+  const handleAnalyze = async () => {
     if (!file) {
       showToast("Please select or scan a contract first!");
       return;
     }
 
     setIsUploading(true);
+    setUploadError(null);
     setUploadProgress(15);
-    setUploadStatusText("Extracting contract clauses via OCR & AST parser...");
+    setUploadStatusText("Uploading contract to FastAPI ML engine...");
 
-    setTimeout(() => {
-      setUploadProgress(50);
-      setUploadStatusText("Projecting vectors into 768-dim semantic space...");
-    }, 700);
+    const pTimer1 = setTimeout(() => {
+      setUploadProgress(40);
+      setUploadStatusText("Parsing document & extracting page references...");
+    }, 300);
 
-    setTimeout(() => {
-      setUploadProgress(85);
-      setUploadStatusText("Detecting trap chains, liability caps & auto-renewals...");
-    }, 1400);
+    const pTimer2 = setTimeout(() => {
+      setUploadProgress(70);
+      setUploadStatusText("Projecting into 384-dim semantic space & evaluating risk probes...");
+    }, 600);
 
-    setTimeout(() => {
+    try {
+      const data = await uploadContract(file);
+      clearTimeout(pTimer1);
+      clearTimeout(pTimer2);
       setUploadProgress(100);
-      setUploadStatusText("Analysis complete! 4 high-risk clauses flagged.");
+      setUploadStatusText("Analysis complete! Rendering legal intelligence...");
+
+      setTimeout(() => {
+        setIsUploading(false);
+        setAnalysisResult(data);
+
+        // Record in recent scans
+        const newScan = {
+          id: "scan_" + Date.now(),
+          filename: data.document_name,
+          createdAt: new Date().toISOString(),
+          risk_label: data.overall_summary.risk_label,
+          risksCount: data.overall_summary.high_risk_clauses,
+          healthScore: data.overall_summary.health_score,
+          dominant_risk: data.overall_summary.dominant_risk,
+          total_clauses: data.overall_summary.total_clauses,
+        };
+
+        const updatedScans = [newScan, ...recentScans.slice(0, 9)];
+        setRecentScans(updatedScans);
+        try {
+          localStorage.setItem("legallens_recent_scans", JSON.stringify(updatedScans));
+
+          // Also sync to vault items so user can view it in Vault
+          const existingVault = JSON.parse(localStorage.getItem("legalease_vault_items") || "[]");
+          const vaultEntry = {
+            id: newScan.id,
+            filename: newScan.filename,
+            score: newScan.healthScore,
+            riskLabel: newScan.risk_label,
+            highRisk: newScan.risksCount,
+            warnings: data.overall_summary.moderate_risk_clauses,
+            traps: data.overall_summary.high_risk_clauses > 0 ? 1 : 0,
+            analyzedAt: newScan.createdAt,
+            summary: data.overall_summary.executive_summary,
+          };
+          localStorage.setItem("legalease_vault_items", JSON.stringify([vaultEntry, ...existingVault]));
+        } catch {}
+
+        showToast(`Analysis complete: ${data.overall_summary.risk_label} (${data.overall_summary.high_risk_clauses} high risk clauses flagged)`);
+      }, 400);
+    } catch (err) {
+      clearTimeout(pTimer1);
+      clearTimeout(pTimer2);
       setIsUploading(false);
-      setAnalysisComplete(true);
+      setUploadProgress(0);
+      setUploadStatusText("");
 
-      const newScan = {
-        id: "scan_" + Date.now(),
-        filename: file.name,
-        createdAt: new Date().toISOString(),
-        risk_label: "High Risk",
-        risksCount: 4,
-        healthScore: 54
-      };
-
-      setRecentScans((prev) => [newScan, ...prev]);
-      showToast("Analysis ready! Check Recent Activity or launch Risk Explorer.");
-    }, 2100);
+      if (err.isScannedNoOcr || err.message?.includes("SCANNED_PDF_NO_OCR")) {
+        setUploadError({
+          type: "scanned_pdf_no_ocr",
+          title: "Scanned Document Detected – OCR Unavailable",
+          message:
+            "This document consists of scanned images without selectable text. Optical Character Recognition (OCR) is currently unavailable on this server host. Please upload a digitally created PDF or DOCX file with selectable text.",
+        });
+      } else {
+        setUploadError({
+          type: "general",
+          title: "Analysis Failed",
+          message: err.message || "Failed to analyze contract. Please verify backend service on port 8000.",
+        });
+      }
+      showToast("Analysis error occurred.");
+    }
   };
+
+  // Filter clauses based on active filters
+  const filteredClauses = (analysisResult?.clauses || []).filter((clause) => {
+    if (selectedCategoryFilter !== "all") {
+      const pScore = clause.probe_scores?.[selectedCategoryFilter] || 0;
+      if (pScore < 0.28) return false;
+    }
+    if (selectedSeverityFilter !== "all") {
+      if (selectedSeverityFilter === "high" && clause.severity !== "High Risk") return false;
+      if (selectedSeverityFilter === "moderate" && clause.severity !== "Moderate") return false;
+      if (selectedSeverityFilter === "low" && clause.severity !== "Low") return false;
+    }
+    return true;
+  });
 
   return (
     <div className="dashboard-page-container">
@@ -159,7 +308,7 @@ export default function DashboardPage({ onNavigate }) {
           </div>
           <h2>{t("dash_welcome_title", "Contract Intelligence Dashboard")}</h2>
           <p>
-            {t("dash_welcome_desc", "Monitor real-time clause risk scores, explore latent semantic projections, and track negotiation playbooks.")}
+            {t("dash_welcome_desc", "Analyze real contracts with independent risk probes, explore latent semantic projections, and detect predatory clauses.")}
           </p>
         </div>
         <div className="welcome-actions">
@@ -178,7 +327,7 @@ export default function DashboardPage({ onNavigate }) {
 
       {/* ── Main Two-Column Layout ── */}
       <div className="dashboard-main-grid">
-        {/* Left Column: Upload & Contract Analysis Card + Playbook */}
+        {/* Left Column: Upload & Contract Analysis Card + Results */}
         <div className="dashboard-primary-col">
           {/* Analyze New Contract Container */}
           <div className="contract-upload-card glass">
@@ -186,19 +335,19 @@ export default function DashboardPage({ onNavigate }) {
               <div className="upload-card-titles">
                 <h2 className="upload-main-title">{t("dash_analyze_new", "Analyze New Contract")}</h2>
                 <p className="upload-subtitle">
-                  {t("dash_upload_sub", "Upload your PDF, Docx, or Image. We'll extract clauses and highlight legal traps.")}
+                  Upload PDF or DOCX contracts to extract clauses and evaluate 5 independent risk dimensions.
                 </p>
               </div>
               <div className="ai-badge-pill">
-                <span>⚡ AI-Powered</span>
+                <span>⚡ Real ML Engine</span>
               </div>
             </div>
 
             {/* Inner Contract Analysis Section */}
             <div className="contract-analysis-box">
               <div className="analysis-box-header">
-                <h3 className="analysis-box-title">{t("dash_contract_analysis", "Contract Analysis")}</h3>
-                <p className="analysis-box-desc">{t("dash_secure_upload", "Securely upload for instant AI decoding")}</p>
+                <h3 className="analysis-box-title">{t("dash_contract_analysis", "Contract Ingestion")}</h3>
+                <p className="analysis-box-desc">Accepts PDF (.pdf), Word (.docx, .doc), or Text (.txt)</p>
               </div>
 
               {/* Camera view if open */}
@@ -236,7 +385,7 @@ export default function DashboardPage({ onNavigate }) {
                   <input
                     ref={fileInputRef}
                     type="file"
-                    accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,.txt"
+                    accept=".pdf,.doc,.docx,.txt"
                     style={{ display: "none" }}
                     onChange={(e) => {
                       if (e.target.files && e.target.files[0]) {
@@ -251,7 +400,7 @@ export default function DashboardPage({ onNavigate }) {
                       <div className="file-details">
                         <strong className="file-name-text">{file.name}</strong>
                         <span className="file-size-text">
-                          {(file.size / 1024).toFixed(1)} KB · Ready to analyze
+                          {(file.size / 1024).toFixed(1)} KB · Ready to analyze with real ML models
                         </span>
                       </div>
                       <button
@@ -259,7 +408,8 @@ export default function DashboardPage({ onNavigate }) {
                         onClick={(e) => {
                           e.stopPropagation();
                           setFile(null);
-                          setAnalysisComplete(false);
+                          setAnalysisResult(null);
+                          setUploadError(null);
                         }}
                         className="btn-remove-file"
                       >
@@ -306,7 +456,7 @@ export default function DashboardPage({ onNavigate }) {
                           disabled={driveSyncing}
                           className="link-action-btn"
                         >
-                          {driveSyncing ? "connecting..." : t("dash_import_drive", "import from drive")}
+                          {driveSyncing ? "loading..." : "load sample contract"}
                         </button>
                       </div>
                     </div>
@@ -345,23 +495,14 @@ export default function DashboardPage({ onNavigate }) {
                 </button>
               )}
 
-              {/* Success Result Banner */}
-              {analysisComplete && (
-                <div className="analysis-success-box animate-scale-in">
-                  <div className="success-header">
-                    <span className="success-check-icon">✓</span>
-                    <div>
-                      <strong>Analysis Ready!</strong>
-                      <p>Found 4 critical risks (Indemnity Trap, Auto-Renewal 90d, Uncapped Liability).</p>
-                    </div>
+              {/* Error Notice Box (e.g. Scanned PDF with No OCR) */}
+              {uploadError && (
+                <div className="scanned-ocr-alert animate-fade-in">
+                  <div className="scanned-ocr-alert-header">
+                    <span>⚠️</span>
+                    <span>{uploadError.title}</span>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => onNavigate("explore")}
-                    className="btn-view-explorer"
-                  >
-                    Open in Risk Explorer →
-                  </button>
+                  <p>{uploadError.message}</p>
                 </div>
               )}
 
@@ -375,14 +516,432 @@ export default function DashboardPage({ onNavigate }) {
                 {isUploading ? (
                   <span>⏳ Processing Contract Vectors...</span>
                 ) : (
-                  <span>{t("dash_analyze_btn", "Analyze Contract →")}</span>
+                  <span>Run Real Risk Intelligence Analysis →</span>
                 )}
               </button>
             </div>
           </div>
 
+          {/* ── Real Analysis Structured Results Container ── */}
+          {analysisResult && (
+            <div className="analysis-results-container">
+              {/* Knowledge Understanding Platform Ribbon (Resurrect 2026 Problem Statement 1) */}
+              <div className="knowledge-platform-ribbon glass">
+                <button
+                  type="button"
+                  className={`kp-tab-btn ${activeKnowledgeTab === "overview" ? "active" : ""}`}
+                  onClick={() => setActiveKnowledgeTab("overview")}
+                >
+                  <span>📊</span> Overview & Risks
+                </button>
+                <button
+                  type="button"
+                  className={`kp-tab-btn ${activeKnowledgeTab === "graph" ? "active" : ""}`}
+                  onClick={() => setActiveKnowledgeTab("graph")}
+                >
+                  <span>🕸️</span> Knowledge Graph ({analysisResult.knowledge_graph?.total_nodes || 0})
+                </button>
+                <button
+                  type="button"
+                  className={`kp-tab-btn ${activeKnowledgeTab === "obligations" ? "active" : ""}`}
+                  onClick={() => setActiveKnowledgeTab("obligations")}
+                >
+                  <span>📋</span> Obligation Explorer ({analysisResult.obligations?.length || 0})
+                </button>
+                <button
+                  type="button"
+                  className={`kp-tab-btn ${activeKnowledgeTab === "journey" ? "active" : ""}`}
+                  onClick={() => setActiveKnowledgeTab("journey")}
+                >
+                  <span>🧭</span> Guided Journey
+                </button>
+                <button
+                  type="button"
+                  className={`kp-tab-btn ${activeKnowledgeTab === "relationships" ? "active" : ""}`}
+                  onClick={() => setActiveKnowledgeTab("relationships")}
+                >
+                  <span>🔗</span> Relationships & Conflicts ({analysisResult.clause_relationships?.conflicts?.length || 0})
+                </button>
+                <button
+                  type="button"
+                  className={`kp-tab-btn ${activeKnowledgeTab === "assistant" ? "active" : ""}`}
+                  onClick={() => setActiveKnowledgeTab("assistant")}
+                >
+                  <span>💬</span> Evidence-Based AI
+                </button>
+                <button
+                  type="button"
+                  className={`kp-tab-btn ${activeKnowledgeTab === "coverage" ? "active" : ""}`}
+                  onClick={() => setActiveKnowledgeTab("coverage")}
+                >
+                  <span>🛡️</span> Coverage & Audit ({analysisResult.knowledge_coverage?.coverage_percentage || 100}%)
+                </button>
+                <button
+                  type="button"
+                  className={`kp-tab-btn ${activeKnowledgeTab === "eval" ? "active" : ""}`}
+                  onClick={() => setActiveKnowledgeTab("eval")}
+                >
+                  <span>⚖️</span> Evaluation Benchmark
+                </button>
+
+                <div className="cognitive-mode-wrap">
+                  <span>Cognitive Mode:</span>
+                  <div className="cognitive-toggle-pill">
+                    <button
+                      type="button"
+                      className={`btn-cog-mode ${cognitiveMode === "plain" ? "active" : ""}`}
+                      onClick={() => setCognitiveMode("plain")}
+                      title="Progressive disclosure with simplified explanations"
+                    >
+                      Plain
+                    </button>
+                    <button
+                      type="button"
+                      className={`btn-cog-mode ${cognitiveMode === "expert" ? "active" : ""}`}
+                      onClick={() => setCognitiveMode("expert")}
+                      title="Detailed technical probes and vector alignments"
+                    >
+                      Expert
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Subtab 1: Overview & Risk Categories */}
+              {activeKnowledgeTab === "overview" && (
+                <>
+                  {/* Executive Overview Card */}
+                  <div className="results-overview-card glass">
+                    <div className="overview-top-row">
+                      <div className="overview-doc-info">
+                        <h3>
+                          <span>📄</span> {analysisResult.document_name}
+                        </h3>
+                        <div className="overview-doc-meta">
+                          <span className="overview-meta-pill">
+                            Pages: {analysisResult.metadata?.total_pages || 1}
+                          </span>
+                          <span className="overview-meta-pill">
+                            Clauses: {analysisResult.overall_summary.total_clauses}
+                          </span>
+                          <span className="overview-meta-pill">
+                            Latency: {analysisResult.processing_time_seconds}s
+                          </span>
+                          <span className="overview-meta-pill">
+                            Format: {analysisResult.metadata?.file_type?.toUpperCase()}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="overview-score-group">
+                        <div
+                          className={`health-score-circle ${
+                            analysisResult.overall_summary.health_score < 55
+                              ? "score-circle-high"
+                              : analysisResult.overall_summary.health_score < 75
+                              ? "score-circle-moderate"
+                              : "score-circle-low"
+                          }`}
+                        >
+                          <span className="score-num">{analysisResult.overall_summary.health_score}</span>
+                          <span className="score-lbl">Health</span>
+                        </div>
+                        <div className="overview-status-text">
+                          <span
+                            className={`risk-label-badge ${
+                              analysisResult.overall_summary.risk_label === "High Risk"
+                                ? "risk-badge-high"
+                                : analysisResult.overall_summary.risk_label === "Moderate Risk"
+                                ? "risk-badge-moderate"
+                                : "risk-badge-low"
+                            }`}
+                          >
+                            {analysisResult.overall_summary.risk_label}
+                          </span>
+                          <span className="dominant-risk-tag">
+                            Dominant: <strong>{analysisResult.overall_summary.dominant_risk}</strong>
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Executive Summary */}
+                    <div className="executive-summary-box">
+                      <strong>Executive Risk Summary: </strong>
+                      {analysisResult.overall_summary.executive_summary}
+                    </div>
+
+                    {/* Model Prediction Disclaimer */}
+                    <div className="legal-disclaimer-box">
+                      <span>ℹ️</span>
+                      <span>{analysisResult.disclaimer}</span>
+                    </div>
+
+                    {/* Actions */}
+                    <div className="results-action-bar">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFile(null);
+                          setAnalysisResult(null);
+                        }}
+                        className="btn-action-outline"
+                      >
+                        Analyze Another Document
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onNavigate("explore")}
+                        className="btn-action-primary"
+                      >
+                        Explore in Risk Explorer →
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* 5 Risk Categories Breakdown */}
+                  <div className="risk-categories-section">
+                    <div className="section-subhead">
+                      <span>Evaluated Legal-Risk Dimensions (5 Steering Probes)</span>
+                      <span style={{ fontSize: "0.78rem", color: "#64748b" }}>
+                        Click a category to filter clauses
+                      </span>
+                    </div>
+                    <div className="risk-categories-grid">
+                      {analysisResult.risk_categories.map((cat) => (
+                        <div
+                          key={cat.id}
+                          className={`risk-cat-card ${selectedCategoryFilter === cat.id ? "selected" : ""}`}
+                          onClick={() =>
+                            setSelectedCategoryFilter(selectedCategoryFilter === cat.id ? "all" : cat.id)
+                          }
+                        >
+                          <div className="risk-cat-header">
+                            <div className="risk-cat-title-group">
+                              <span className="risk-cat-icon">{cat.icon}</span>
+                              <span>{cat.name}</span>
+                            </div>
+                            <span
+                              className={`risk-level-tag ${
+                                cat.risk_level === "High Risk"
+                                  ? "high"
+                                  : cat.risk_level === "Moderate Risk"
+                                  ? "moderate"
+                                  : "low"
+                              }`}
+                            >
+                              {cat.risk_level}
+                            </span>
+                          </div>
+                          <p className="risk-cat-desc">{cat.description}</p>
+                          <div className="risk-cat-stats">
+                            <div className="risk-cat-stat-item">
+                              <span className="risk-cat-stat-lbl">Max Probe Score</span>
+                              <span className="risk-cat-stat-val">{(cat.max_score * 100).toFixed(1)}%</span>
+                            </div>
+                            <div className="risk-cat-stat-item">
+                              <span className="risk-cat-stat-lbl">High Risk Clauses</span>
+                              <span className="risk-cat-stat-val">{cat.high_risk_count}</span>
+                            </div>
+                            <div className="risk-cat-stat-item">
+                              <span className="risk-cat-stat-lbl">Moderate</span>
+                              <span className="risk-cat-stat-val">{cat.moderate_count}</span>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Clauses Explorer Section */}
+                  <div className="clauses-explorer-section">
+                    <div className="clauses-filter-bar">
+                      <div className="section-subhead">
+                        <span>Segmented Contract Clauses ({filteredClauses.length} / {analysisResult.clauses.length})</span>
+                      </div>
+                      <div className="clauses-filter-tabs">
+                        <button
+                          type="button"
+                          className={`clause-filter-btn ${selectedSeverityFilter === "all" ? "active" : ""}`}
+                          onClick={() => setSelectedSeverityFilter("all")}
+                        >
+                          All Severities
+                        </button>
+                        <button
+                          type="button"
+                          className={`clause-filter-btn ${selectedSeverityFilter === "high" ? "active" : ""}`}
+                          onClick={() => setSelectedSeverityFilter("high")}
+                        >
+                          High Risk Only ({analysisResult.overall_summary.high_risk_clauses})
+                        </button>
+                        <button
+                          type="button"
+                          className={`clause-filter-btn ${selectedSeverityFilter === "moderate" ? "active" : ""}`}
+                          onClick={() => setSelectedSeverityFilter("moderate")}
+                        >
+                          Moderate ({analysisResult.overall_summary.moderate_risk_clauses})
+                        </button>
+                        {selectedCategoryFilter !== "all" && (
+                          <button
+                            type="button"
+                            className="clause-filter-btn active"
+                            onClick={() => setSelectedCategoryFilter("all")}
+                          >
+                            Category: {selectedCategoryFilter} ✕
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="clauses-list">
+                      {filteredClauses.map((clause) => (
+                        <div
+                          key={clause.id}
+                          id={`clause-card-${clause.clause_index}`}
+                          className={`clause-detail-card ${
+                            clause.severity === "High Risk"
+                              ? "severity-high"
+                              : clause.severity === "Moderate"
+                              ? "severity-moderate"
+                              : "severity-low"
+                          } ${highlightedClauseIndex === clause.clause_index ? "highlighted-card" : ""}`}
+                        >
+                          <div className="clause-card-header">
+                            <div className="clause-card-title">
+                              <span>Clause #{clause.clause_index}</span>
+                              <span className="clause-page-badge">Page {clause.page}</span>
+                              {highlightedClauseIndex === clause.clause_index && (
+                                <span className="citation-pill" style={{ background: "#dbeafe", color: "#1e40af" }}>
+                                  ✓ Cited Evidence Target
+                                </span>
+                              )}
+                            </div>
+                            <div className="clause-risk-badge">
+                              <span
+                                className={`risk-level-tag ${
+                                  clause.severity === "High Risk"
+                                    ? "high"
+                                    : clause.severity === "Moderate"
+                                    ? "moderate"
+                                    : "low"
+                                }`}
+                              >
+                                {clause.dominant_risk_name || "Standard Term"} · {(clause.max_score * 100).toFixed(1)}%
+                              </span>
+                            </div>
+                          </div>
+
+                          {/* Explanation */}
+                          <div className="clause-explanation-pill">
+                            <span>🔍</span>
+                            <span>
+                              <strong>Finding: </strong> {clause.explanation}
+                            </span>
+                          </div>
+
+                          {/* Clause Text */}
+                          <div className="clause-text-quote">
+                            "{clause.text}"
+                          </div>
+
+                          {/* 5-Risk Probes Breakdown Bar (Expert mode or expanded) */}
+                          {cognitiveMode === "expert" && (
+                            <div className="clause-probes-breakdown animate-fade-in">
+                              <span className="probes-breakdown-title">
+                                Independent Risk Probes & Steering Alignment
+                              </span>
+                              <div className="probe-bars-grid">
+                                {Object.entries(clause.probe_scores || {}).map(([riskKey, score]) => {
+                                  const pct = Math.round(score * 100);
+                                  const align = clause.steering_alignments?.[riskKey] ?? 0;
+                                  return (
+                                    <div key={riskKey} className="probe-bar-item">
+                                      <div className="probe-bar-label-row">
+                                        <span>{riskKey.replace("_", "-")}</span>
+                                        <span>{pct}% (align: {align.toFixed(2)})</span>
+                                      </div>
+                                      <div className="probe-bar-track">
+                                        <div
+                                          className={`probe-bar-fill ${
+                                            score >= 0.5 ? "bar-high" : score >= 0.28 ? "bar-moderate" : "bar-low"
+                                          }`}
+                                          style={{ width: `${Math.max(4, pct)}%` }}
+                                        />
+                                      </div>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {/* Subtab 2: Knowledge Graph */}
+              {activeKnowledgeTab === "graph" && (
+                <ContractKnowledgeGraph
+                  graphData={analysisResult.knowledge_graph}
+                  onSelectClause={handleSelectClause}
+                />
+              )}
+
+              {/* Subtab 3: Obligation Explorer */}
+              {activeKnowledgeTab === "obligations" && (
+                <ObligationExplorer
+                  obligations={analysisResult.obligations}
+                  parties={analysisResult.parties}
+                  onSelectClause={handleSelectClause}
+                />
+              )}
+
+              {/* Subtab 4: Guided Journey */}
+              {activeKnowledgeTab === "journey" && (
+                <GuidedExploration
+                  journeySteps={analysisResult.guided_exploration_journey}
+                  onSelectClause={handleSelectClause}
+                />
+              )}
+
+              {/* Subtab 5: Clause Relationships & Conflicts */}
+              {activeKnowledgeTab === "relationships" && (
+                <ClauseRelationships
+                  relationships={analysisResult.clause_relationships}
+                  onSelectClause={handleSelectClause}
+                />
+              )}
+
+              {/* Subtab 6: Evidence-Based AI Assistant */}
+              {activeKnowledgeTab === "assistant" && (
+                <GroundedAssistant
+                  clauses={analysisResult.clauses}
+                  onSelectClause={handleSelectClause}
+                />
+              )}
+
+              {/* Subtab 7: Knowledge Coverage & Audit */}
+              {activeKnowledgeTab === "coverage" && (
+                <KnowledgeCoverage
+                  coverage={analysisResult.knowledge_coverage}
+                  onSelectClause={handleSelectClause}
+                />
+              )}
+
+              {/* Subtab 8: Rapid Internalization Evaluation Benchmark */}
+              {activeKnowledgeTab === "eval" && (
+                <InternalizationEval
+                  evaluationData={analysisResult.internalization_evaluation}
+                  documentName={analysisResult.document_name}
+                />
+              )}
+            </div>
+          )}
+
           {/* ── Your Negotiation Playbook ── */}
-          <div className="playbook-card glass">
+          <div className="playbook-card glass" style={{ marginTop: 24 }}>
             <div className="section-card-header">
               <div className="section-title-wrap">
                 <svg width="22" height="22" fill="none" stroke="#6366f1" viewBox="0 0 24 24">
@@ -453,10 +1012,10 @@ export default function DashboardPage({ onNavigate }) {
                       <div className="scan-file-info">
                         <strong className="scan-file-name">{scan.filename}</strong>
                         <span className="scan-file-date">
-                          {new Date(scan.createdAt).toLocaleDateString()} · {scan.risksCount} risks detected
+                          Score: {scan.healthScore}/100 · {scan.risksCount || 0} risks · {scan.total_clauses || 0} clauses
                         </span>
                       </div>
-                      <span className={`risk-tag risk-${scan.risk_label.toLowerCase().replace(" ", "-")}`}>
+                      <span className={`risk-tag risk-${(scan.risk_label || "low").toLowerCase().replace(" ", "-")}`}>
                         {scan.risk_label}
                       </span>
                     </div>
@@ -476,21 +1035,25 @@ export default function DashboardPage({ onNavigate }) {
               <span className="health-card-label">{t("dash_system_health", "SYSTEM HEALTH")}</span>
               <div className="health-status-badge">
                 <span className="status-dot-pulse"></span>
-                <span className="health-status-text">{t("dash_operational", "Operational")}</span>
+                <span className="health-status-text">Real ML Active (Port 8000)</span>
               </div>
             </div>
             <div className="health-metrics-list">
               <div className="health-metric-row">
-                <span className="metric-row-name">Vector Engine Latency</span>
-                <span className="metric-row-val">34ms</span>
+                <span className="metric-row-name">Sentence Transformer</span>
+                <span className="metric-row-val">all-MiniLM-L6-v2</span>
               </div>
               <div className="health-metric-row">
-                <span className="metric-row-name">CUAD Benchmark Calibrations</span>
-                <span className="metric-row-val">510 Documents</span>
+                <span className="metric-row-name">Vector Steering Dimensions</span>
+                <span className="metric-row-val">5 Learned Directions</span>
               </div>
               <div className="health-metric-row">
-                <span className="metric-row-name">Learned Direction Probes</span>
-                <span className="metric-row-val">38 Active</span>
+                <span className="metric-row-name">Independent Risk Probes</span>
+                <span className="metric-row-val">5 Logistic Classifiers</span>
+              </div>
+              <div className="health-metric-row">
+                <span className="metric-row-name">CUAD Evaluation Split</span>
+                <span className="metric-row-val">22,954 Held-Out Clauses</span>
               </div>
             </div>
           </div>
@@ -540,7 +1103,11 @@ export default function DashboardPage({ onNavigate }) {
                 type="button"
                 onClick={() => {
                   setShowMobileModal(false);
-                  const mobileDoc = new File(["Scanned Page"], "Mobile_Scanned_Agreement.pdf", { type: "application/pdf" });
+                  const mobileDoc = new File(
+                    ["Section 1. Automatic Renewal. This contract shall automatically renew for 2 years unless notice is given 90 days prior."],
+                    "Mobile_Scanned_Agreement.txt",
+                    { type: "text/plain" }
+                  );
                   handleFile(mobileDoc);
                   showToast("Mobile document synced successfully!");
                 }}

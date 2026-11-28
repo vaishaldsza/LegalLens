@@ -1,59 +1,206 @@
 import React, { useState, useRef, useEffect } from "react";
+import { fetchLegalAIStatus, chatLegalAI } from "../api";
 
 const SUGGESTED_QUERIES = [
   "What are the risks of an auto-renewal clause with 30-day notice?",
   "Is a post-employment non-compete clause enforceable under Indian law?",
   "Explain the difference between mutual indemnification and uncapped liability.",
   "How does Section 74 of the Indian Contract Act treat liquidated damages?",
+  "Draft a balanced mutual termination for convenience clause with a 60-day notice period.",
 ];
 
-const PRELOADED_RESPONSES = {
-  "auto-renewal": `### Auto-Renewal Clause Analysis
-**Key Risk:** "Silent" contract extensions that lock a party into an additional term (typically 1 to 3 years) if cancellation is not served within a rigid window.
+/**
+ * Lightweight safe markdown renderer for legal assistant responses
+ */
+function MarkdownRenderer({ content }) {
+  if (!content) return null;
 
-**Critical Trap Checklist:**
-1. **Notice Method:** Does it mandate registered post / certified mail, or is email sufficient?
-2. **Cancellation Window:** Notice required 60–90 days *before* the renewal date. If missed by 1 day, the contract rolls over automatically.
-3. **Price Escalation:** Watch for clauses that state renewal rates increase by 10–15% automatically upon renewal.
+  const lines = content.split("\n");
+  const renderedElements = [];
+  let inList = false;
+  let listItems = [];
 
-**Recommended Negotiation Redline:**
-> *"Either party may terminate this Agreement at the conclusion of the Initial Term by providing at least thirty (30) days' written notice via email. In the absence of an affirmative written agreement to renew, this Agreement shall convert to a month-to-month basis."*`,
+  const flushList = () => {
+    if (inList && listItems.length > 0) {
+      renderedElements.push(
+        <ul key={`ul-${renderedElements.length}`} style={{ margin: "8px 0", paddingLeft: "20px" }}>
+          {listItems.map((item, idx) => (
+            <li key={idx} style={{ margin: "4px 0" }}>
+              {formatInline(item)}
+            </li>
+          ))}
+        </ul>
+      );
+      listItems = [];
+      inList = false;
+    }
+  };
 
-  "non-compete": `### Enforceability of Non-Compete Clauses in India
-**Statutory Reference:** **Section 27 of the Indian Contract Act, 1872** states that any agreement restraining anyone from exercising a lawful profession, trade, or business of any kind is **void to that extent**.
+  const formatInline = (text) => {
+    const parts = text.split(/(\*\*.*?\*\*)/g);
+    return parts.map((part, i) => {
+      if (part.startsWith("**") && part.endsWith("**")) {
+        return <strong key={i}>{part.slice(2, -2)}</strong>;
+      }
+      const codeParts = part.split(/(`.*?`)/g);
+      return codeParts.map((cp, j) => {
+        if (cp.startsWith("`") && cp.endsWith("`")) {
+          return (
+            <code
+              key={j}
+              style={{
+                background: "#f1f5f9",
+                padding: "2px 6px",
+                borderRadius: "4px",
+                fontSize: "0.85em",
+                fontFamily: "monospace",
+              }}
+            >
+              {cp.slice(1, -1)}
+            </code>
+          );
+        }
+        return cp;
+      });
+    });
+  };
 
-**Key Legal Principles:**
-1. **During Employment:** Restraints during the subsistence of an employment agreement are generally valid and enforceable.
-2. **Post-Termination:** Restraints restricting employment *after* termination are almost universally held **void and unenforceable** by Indian courts (*Niranjan Shankar Golikari v. Century Spg. & Mfg. Co.*, *Percept D'Mark v. Zaheer Khan*).
-3. **Confidentiality vs. Restraint:** While non-competes are void post-termination, nondisclosure of trade secrets and proprietary data remains fully enforceable under common law.`,
+  lines.forEach((line, lineIdx) => {
+    const trimmed = line.trim();
 
-  "liability": `### Mutual Indemnification vs. Uncapped Liability
-**Core Distinction:**
-- **Cap on Liability:** Limits the total monetary damages either party can recover (e.g., capped at 12 months' fees paid under the contract).
-- **Uncapped Liability:** Exposes a party to unlimited financial recovery, potentially bankrupting vendors if consequential or indirect damages are claimed.
+    if (trimmed.startsWith("### ")) {
+      flushList();
+      renderedElements.push(
+        <h3 key={lineIdx} style={{ fontSize: "1.05rem", fontWeight: 800, margin: "14px 0 6px 0", color: "#0f172a" }}>
+          {formatInline(trimmed.slice(4))}
+        </h3>
+      );
+    } else if (trimmed.startsWith("## ")) {
+      flushList();
+      renderedElements.push(
+        <h4 key={lineIdx} style={{ fontSize: "1rem", fontWeight: 800, margin: "12px 0 6px 0", color: "#1e293b" }}>
+          {formatInline(trimmed.slice(3))}
+        </h4>
+      );
+    } else if (trimmed.startsWith("> ")) {
+      flushList();
+      renderedElements.push(
+        <blockquote
+          key={lineIdx}
+          style={{
+            margin: "10px 0",
+            padding: "8px 14px",
+            background: "#f1f5f9",
+            borderLeft: "3px solid #3b82f6",
+            borderRadius: "4px",
+            fontStyle: "italic",
+            fontSize: "0.88rem",
+            color: "#1e293b",
+          }}
+        >
+          {formatInline(trimmed.slice(2))}
+        </blockquote>
+      );
+    } else if (trimmed.startsWith("- ") || trimmed.startsWith("* ") || /^\d+\.\s/.test(trimmed)) {
+      inList = true;
+      const text = trimmed.replace(/^[-*]\s+|\d+\.\s+/, "");
+      listItems.push(text);
+    } else if (trimmed === "") {
+      flushList();
+    } else {
+      flushList();
+      renderedElements.push(
+        <p key={lineIdx} style={{ margin: "6px 0", lineHeight: 1.6 }}>
+          {formatInline(trimmed)}
+        </p>
+      );
+    }
+  });
 
-**Watch out for:**
-- Unilateral carve-outs where the vendor's liability is capped at \$500, but the client's indemnification obligation has no ceiling.
-- Blanket indemnification for "any and all losses, costs, or claims" without requiring negligence or willful misconduct.`,
-
-  "liquidated": `### Liquidated Damages vs. Penalties (Section 74 ICA)
-Under Section 74 of the **Indian Contract Act, 1872**:
-1. Indian law does not draw a strict distinction between liquidated damages and penalties like English common law.
-2. **Reasonable Compensation:** The court will only award *reasonable compensation* not exceeding the amount named, and the plaintiff must prove that actual loss was suffered (*Fateh Chand v. Balkishan Dass*, *Kailash Nath Associates v. DDA*).
-3. If an agreement stipulates an exorbitant fee unrelated to real anticipated loss, courts will treat it as in terrorem (penalty) and refuse to enforce the full amount.`,
-};
+  flushList();
+  return <div className="rendered-markdown">{renderedElements}</div>;
+}
 
 export default function LegalAIPage() {
+  // Provider: 'google' (default) or 'groq'
+  const [provider, setProvider] = useState(() => {
+    try {
+      return localStorage.getItem("legallens_ai_provider") || "google";
+    } catch {
+      return "google";
+    }
+  });
+
+  // Keys per provider
+  const [geminiApiKey, setGeminiApiKey] = useState(() => {
+    try {
+      return localStorage.getItem("legallens_gemini_api_key") || "";
+    } catch {
+      return "";
+    }
+  });
+
+  const [groqApiKey, setGroqApiKey] = useState(() => {
+    try {
+      return localStorage.getItem("legallens_groq_api_key") || "";
+    } catch {
+      return "";
+    }
+  });
+
+  // Server-side status state
+  const [providersStatus, setProvidersStatus] = useState({
+    google: { has_server_key: false, has_key: false, default_model: "gemini-2.5-flash" },
+    groq: { has_server_key: false, has_key: false, default_model: "llama-3.3-70b-versatile" },
+  });
+
+  const [keyInput, setKeyInput] = useState("");
+  const [showConfig, setShowConfig] = useState(false);
+
   const [messages, setMessages] = useState([
     {
       role: "assistant",
-      text: "Hello! I am your Legal Lense AI consultant. I can explain contractual clauses, evaluate predatory risk vectors, and suggest negotiation redlines under commercial standards and the Indian Contract Act. What would you like to explore?",
+      text: "Hello! I am your LegalLens AI Consultant, currently powered by **Google Gemini API** (with full support for **Groq Llama-3.3**). I can analyze complex contractual clauses, evaluate predatory risk vectors, cite governing statutory principles (including the Indian Contract Act 1872), and propose balanced negotiation redlines. What legal question would you like to investigate?",
       time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+      model: "Google Gemini 2.5 Flash",
     },
   ]);
+
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
+  const [toastMsg, setToastMsg] = useState("");
   const messagesEndRef = useRef(null);
+
+  const showToast = (msg) => {
+    setToastMsg(msg);
+    setTimeout(() => setToastMsg(""), 3500);
+  };
+
+  const activeKey = provider === "groq" ? groqApiKey : geminiApiKey;
+  const isConnected =
+    provider === "groq"
+      ? Boolean(groqApiKey || providersStatus.groq?.has_server_key)
+      : Boolean(geminiApiKey || providersStatus.google?.has_server_key);
+
+  // Check backend provider status on mount and when provider changes
+  useEffect(() => {
+    fetchLegalAIStatus(activeKey, provider)
+      .then((status) => {
+        if (status?.providers) {
+          setProvidersStatus(status.providers);
+        }
+      })
+      .catch(() => {});
+  }, [provider, geminiApiKey, groqApiKey, activeKey]);
+
+  const handleProviderSwitch = (newProvider) => {
+    setProvider(newProvider);
+    try {
+      localStorage.setItem("legallens_ai_provider", newProvider);
+    } catch {}
+    setKeyInput("");
+    showToast(`Switched active chat provider to ${newProvider === "groq" ? "Groq (Llama 3.3)" : "Google Gemini"}`);
+  };
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -63,7 +210,49 @@ export default function LegalAIPage() {
     scrollToBottom();
   }, [messages, loading]);
 
-  const handleSend = (textToSend = input) => {
+  const handleSaveKey = (e) => {
+    e.preventDefault();
+    const cleanKey = keyInput.trim();
+    if (!cleanKey) {
+      showToast(`Please enter a valid ${provider === "groq" ? "Groq" : "Google Gemini"} API Key.`);
+      return;
+    }
+
+    if (provider === "groq") {
+      setGroqApiKey(cleanKey);
+      try {
+        localStorage.setItem("legallens_groq_api_key", cleanKey);
+      } catch {}
+      showToast("Groq API Key saved successfully!");
+    } else {
+      setGeminiApiKey(cleanKey);
+      try {
+        localStorage.setItem("legallens_gemini_api_key", cleanKey);
+      } catch {}
+      showToast("Google Gemini API Key saved successfully!");
+    }
+
+    setKeyInput("");
+    setShowConfig(false);
+  };
+
+  const handleClearKey = () => {
+    if (provider === "groq") {
+      setGroqApiKey("");
+      try {
+        localStorage.removeItem("legallens_groq_api_key");
+      } catch {}
+      showToast("Groq API Key removed.");
+    } else {
+      setGeminiApiKey("");
+      try {
+        localStorage.removeItem("legallens_gemini_api_key");
+      } catch {}
+      showToast("Google Gemini API Key removed.");
+    }
+  };
+
+  const handleSend = async (textToSend = input) => {
     const query = textToSend.trim();
     if (!query) return;
 
@@ -77,68 +266,238 @@ export default function LegalAIPage() {
     setInput("");
     setLoading(true);
 
-    setTimeout(() => {
-      const lower = query.toLowerCase();
-      let replyText = "";
+    const historyPayload = messages.slice(-8).map((m) => ({
+      role: m.role,
+      text: m.text,
+    }));
 
-      if (lower.includes("renew") || lower.includes("auto")) {
-        replyText = PRELOADED_RESPONSES["auto-renewal"];
-      } else if (lower.includes("compete") || lower.includes("restraint") || lower.includes("section 27")) {
-        replyText = PRELOADED_RESPONSES["non-compete"];
-      } else if (lower.includes("liab") || lower.includes("indemn")) {
-        replyText = PRELOADED_RESPONSES["liability"];
-      } else if (lower.includes("liquidat") || lower.includes("damages") || lower.includes("section 74") || lower.includes("penalty")) {
-        replyText = PRELOADED_RESPONSES["liquidated"];
-      } else {
-        replyText = `### Legal Analysis for: "${query}"
+    try {
+      const data = await chatLegalAI({
+        message: query,
+        history: historyPayload,
+        apiKey: activeKey || null,
+        provider,
+      });
 
-**Key Legal Considerations:**
-1. **Contractual Ambiguity:** If this term is phrased ambiguously, courts apply the *contra proferentem* rule (construing ambiguity against the party that drafted the contract).
-2. **Mutual Protection:** Ensure that all obligations, cure periods, and indemnities are reciprocal rather than one-sided.
-3. **Governing Law & Forum:** Verify that the dispute resolution forum matches your location to avoid costly multi-jurisdiction litigation.
+      const assistantMsg = {
+        role: "assistant",
+        text: data.reply,
+        time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+        model: `${data.provider === "groq" ? "Groq" : "Google"} (${data.model})`,
+      };
 
-**Suggested Next Step:**
-You can also steer the query in the **Risk Explorer** tab to identify similar clauses across our 22,954 test corpus.`;
+      setMessages((prev) => [...prev, assistantMsg]);
+    } catch (err) {
+      let errMsg = err.message || "Failed to reach AI service.";
+      if (
+        err.isKeyRequired ||
+        err.message?.includes("API_KEY_REQUIRED") ||
+        err.message?.includes("GEMINI_API_KEY_REQUIRED") ||
+        err.message?.includes("GROQ_API_KEY_REQUIRED")
+      ) {
+        setShowConfig(true);
+        errMsg = `${provider === "groq" ? "Groq" : "Google Gemini"} API Key required. Please enter your API key in the configuration bar above to activate live answers.`;
       }
 
       setMessages((prev) => [
         ...prev,
         {
           role: "assistant",
-          text: replyText,
+          text: `⚠️ **Consultation Notice:** ${errMsg}`,
           time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+          model: "System Notice",
         },
       ]);
+    } finally {
       setLoading(false);
-    }, 700);
+    }
   };
 
   return (
     <div className="legal-ai-container">
+      {/* Toast */}
+      {toastMsg && (
+        <div className="dash-floating-toast">
+          <span>🔔 {toastMsg}</span>
+        </div>
+      )}
+
       {/* ── Top Header ── */}
       <div className="ai-chat-header glass">
         <div className="ai-brand-info">
-          <div className="ai-avatar-badge">🤖</div>
+          <div
+            className="ai-avatar-badge"
+            style={{
+              background:
+                provider === "groq"
+                  ? "linear-gradient(135deg, #f97316 0%, #ea580c 100%)"
+                  : "linear-gradient(135deg, #2563eb 0%, #4f46e5 100%)",
+            }}
+          >
+            {provider === "groq" ? "⚡" : "🤖"}
+          </div>
           <div>
-            <h2>Legal Lense AI Consultant</h2>
-            <p>Grounded legal intelligence, clause explanations, and statutory references</p>
+            <h2>LegalLens AI Consultant</h2>
+            <p>
+              Dual-Engine Legal Intelligence:{" "}
+              <strong>{provider === "groq" ? "Groq Llama-3.3" : "Google Gemini 2.5 Flash"}</strong>
+            </p>
           </div>
         </div>
-        <button
-          onClick={() =>
-            setMessages([
-              {
-                role: "assistant",
-                text: "Chat cleared. What contractual question can I help you investigate?",
-                time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-              },
-            ])
-          }
-          className="btn-clear-chat"
-        >
-          Clear Chat
-        </button>
+
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          {/* Provider Toggle Pill */}
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              background: "#f1f5f9",
+              padding: "3px",
+              borderRadius: "10px",
+              border: "1px solid #e2e8f0",
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => handleProviderSwitch("google")}
+              style={{
+                padding: "4px 10px",
+                border: "none",
+                borderRadius: "8px",
+                fontSize: "0.76rem",
+                fontWeight: 700,
+                cursor: "pointer",
+                background: provider === "google" ? "#2563eb" : "transparent",
+                color: provider === "google" ? "#fff" : "#475569",
+                transition: "all 0.15s ease",
+              }}
+            >
+              Google (Default)
+            </button>
+            <button
+              type="button"
+              onClick={() => handleProviderSwitch("groq")}
+              style={{
+                padding: "4px 10px",
+                border: "none",
+                borderRadius: "8px",
+                fontSize: "0.76rem",
+                fontWeight: 700,
+                cursor: "pointer",
+                background: provider === "groq" ? "#ea580c" : "transparent",
+                color: provider === "groq" ? "#fff" : "#475569",
+                transition: "all 0.15s ease",
+              }}
+            >
+              Groq Llama
+            </button>
+          </div>
+
+          {/* Connection Status Badge */}
+          <div
+            className={`gemini-status-badge ${isConnected ? "active" : "needed"}`}
+            onClick={() => setShowConfig(!showConfig)}
+            title={`Click to configure ${provider === "groq" ? "Groq" : "Google Gemini"} API Key`}
+          >
+            <span>{isConnected ? "⚡" : "🔑"}</span>
+            <span>
+              {isConnected
+                ? `${provider === "groq" ? "Groq Active" : "Google Active"}`
+                : `Connect ${provider === "groq" ? "Groq" : "Google"} Key`}
+            </span>
+          </div>
+
+          <button
+            onClick={() =>
+              setMessages([
+                {
+                  role: "assistant",
+                  text: `Chat cleared. What contractual clause or legal doctrine can I help you investigate with ${provider === "groq" ? "Groq" : "Google Gemini"}?`,
+                  time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+                  model: provider === "groq" ? "Groq Llama 3.3" : "Google Gemini",
+                },
+              ])
+            }
+            className="btn-clear-chat"
+          >
+            Clear
+          </button>
+        </div>
       </div>
+
+      {/* ── Key Configuration Drawer ── */}
+      {(showConfig || !isConnected) && (
+        <div className="gemini-key-config-banner glass">
+          <div className="gemini-banner-header">
+            <div className="gemini-banner-title">
+              <span>🔑</span>
+              <span>
+                {provider === "groq" ? "Groq API Key Configuration" : "Google Gemini API Key Configuration"}
+              </span>
+            </div>
+            {activeKey && (
+              <button
+                type="button"
+                onClick={handleClearKey}
+                style={{
+                  background: "transparent",
+                  border: "none",
+                  color: "#ef4444",
+                  fontSize: "0.78rem",
+                  cursor: "pointer",
+                  fontWeight: 700,
+                }}
+              >
+                Clear Saved Key
+              </button>
+            )}
+          </div>
+
+          <form onSubmit={handleSaveKey} className="gemini-banner-row">
+            <input
+              type="password"
+              placeholder={
+                activeKey
+                  ? `${provider === "groq" ? "Groq" : "Google"} key configured (enter new key to replace)`
+                  : provider === "groq"
+                  ? "Enter your Groq API Key (gsk_...)"
+                  : "Enter your Google Gemini API Key (AIzaSy...)"
+              }
+              value={keyInput}
+              onChange={(e) => setKeyInput(e.target.value)}
+              className="gemini-key-input"
+            />
+            <button
+              type="submit"
+              className="btn-connect-key"
+              style={{ background: provider === "groq" ? "#ea580c" : "#2563eb" }}
+            >
+              Save & Activate {provider === "groq" ? "Groq" : "Google"} Key
+            </button>
+          </form>
+
+          <div className="gemini-key-hint">
+            <span>ℹ️</span>
+            {provider === "groq" ? (
+              <span>
+                Get a free key from{" "}
+                <a href="https://console.groq.com/keys" target="_blank" rel="noreferrer">
+                  Groq Console
+                </a>
+                . You can also configure it on the backend by setting <code>GROQ_API_KEY</code> in the <code>.env</code> file.
+              </span>
+            ) : (
+              <span>
+                Get a free key from{" "}
+                <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noreferrer">
+                  Google AI Studio
+                </a>
+                . You can also configure it on the backend by setting <code>GEMINI_API_KEY</code> in the <code>.env</code> file.
+              </span>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* ── Prompt Suggestions ── */}
       <div className="ai-prompt-chips">
@@ -163,11 +522,24 @@ You can also steer the query in the **Risk Explorer** tab to identify similar cl
           >
             <div className={`message-bubble ${m.role === "user" ? "user-bubble" : "bot-bubble"}`}>
               <div className="bubble-header">
-                <span className="bubble-role">{m.role === "user" ? "You" : "LegalEase AI"}</span>
-                <span className="bubble-time">{m.time}</span>
+                <span className="bubble-role">{m.role === "user" ? "You" : "LegalLens AI"}</span>
+                <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                  {m.model && (
+                    <span
+                      className="bot-model-pill"
+                      style={{
+                        background: m.model.includes("Groq") ? "#fff7ed" : "#eff6ff",
+                        color: m.model.includes("Groq") ? "#c2410c" : "#2563eb",
+                      }}
+                    >
+                      {m.model}
+                    </span>
+                  )}
+                  <span className="bubble-time">{m.time}</span>
+                </div>
               </div>
-              <div className="bubble-content" style={{ whiteSpace: "pre-wrap" }}>
-                {m.text}
+              <div className="bubble-content">
+                <MarkdownRenderer content={m.text} />
               </div>
             </div>
           </div>
@@ -175,10 +547,23 @@ You can also steer the query in the **Risk Explorer** tab to identify similar cl
         {loading && (
           <div className="message-row bot-row">
             <div className="message-bubble bot-bubble typing-bubble">
-              <span className="typing-dot"></span>
-              <span className="typing-dot"></span>
-              <span className="typing-dot"></span>
-              <span style={{ marginLeft: 8, fontSize: "0.85rem", color: "#64748b" }}>Analyzing legal doctrine...</span>
+              <span
+                className="typing-dot"
+                style={{ background: provider === "groq" ? "#ea580c" : "#2563eb" }}
+              ></span>
+              <span
+                className="typing-dot"
+                style={{ background: provider === "groq" ? "#ea580c" : "#2563eb" }}
+              ></span>
+              <span
+                className="typing-dot"
+                style={{ background: provider === "groq" ? "#ea580c" : "#2563eb" }}
+              ></span>
+              <span style={{ marginLeft: 8, fontSize: "0.85rem", color: "#64748b" }}>
+                {provider === "groq"
+                  ? "Groq Llama-3.3 analyzing legal doctrine & redlines..."
+                  : "Google Gemini analyzing legal doctrine & statutory principles..."}
+              </span>
             </div>
           </div>
         )}
@@ -195,7 +580,7 @@ You can also steer the query in the **Risk Explorer** tab to identify similar cl
       >
         <input
           type="text"
-          placeholder="Ask a question about a clause, risk factor, or legal doctrine..."
+          placeholder={`Ask a question about a clause, risk factor, or redline (${provider === "groq" ? "Groq" : "Google Gemini"})...`}
           value={input}
           onChange={(e) => setInput(e.target.value)}
           className="ai-chat-input"
@@ -204,6 +589,7 @@ You can also steer the query in the **Risk Explorer** tab to identify similar cl
           type="submit"
           disabled={!input.trim() || loading}
           className="btn-ai-send"
+          style={{ background: provider === "groq" ? "#ea580c" : "#2563eb" }}
         >
           <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M14 5l7 7m0 0l-7 7m7-7H3" />
