@@ -89,7 +89,7 @@ export default function InternalizationEval({ evaluationData, documentName = "Co
           <div>
             <h3>Rapid Knowledge Internalization Evaluation Framework</h3>
             <p className="section-subtext">
-              Resurrect 2026 Problem Statement 1: Rigorous evaluation distinguishing actual measured metrics, published literature baselines, and live participant trials.
+              Contract Understanding: Rigorous evaluation distinguishing actual measured metrics, published literature baselines, and live participant trials.
             </p>
           </div>
         </div>

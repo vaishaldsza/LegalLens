@@ -76,7 +76,7 @@ export default function AmbiguityEvalTab() {
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
           <div>
             <h3 className="font-semibold text-slate-100 flex items-center gap-2">
-              <span>⚖️</span> Problem Statement 6: Empirical Evaluation Benchmark
+              <span>⚖️</span> Ambiguity Resolution Benchmark Matrix
             </h3>
             <p className="text-xs text-slate-400 mt-1">
               Rigorous comparative benchmark evaluating Manual Legal Analysis vs Conventional LLM vs LegalLens
@@ -111,7 +111,7 @@ export default function AmbiguityEvalTab() {
                 <th className="p-3.5">Evaluation Metric</th>
                 <th className="p-3.5">1. Manual Legal Review</th>
                 <th className="p-3.5">2. Conventional LLM</th>
-                <th className="p-3.5 bg-indigo-950/40 text-indigo-300">3. LegalLens PS-6 Engine</th>
+                <th className="p-3.5 bg-indigo-950/40 text-indigo-300">3. LegalLens Ambiguity Studio</th>
                 <th className="p-3.5 text-emerald-400">Advantage</th>
               </tr>
             </thead>

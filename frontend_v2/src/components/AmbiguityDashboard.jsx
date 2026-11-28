@@ -38,9 +38,9 @@ export default function AmbiguityDashboard({
           </div>
           <div>
             <h3 className="font-semibold text-slate-100 flex items-center gap-2">
-              Resurrect 2026: Ambiguity Identification & Resolution
+              Ambiguity Identification & Resolution
               <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-mono">
-                PS-6 Engine Active
+                Ambiguity Engine Active
               </span>
             </h3>
             <p className="text-xs text-slate-400">

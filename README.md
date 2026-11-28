@@ -1,122 +1,164 @@
 # LegalLens
-### Steerable Semantic Space & Ambiguity Resolution Engine for Contract Risk Exploration
+### Steerable Semantic Space & Ambiguity Resolution Engine for Contract Risk Intelligence
 
-**Resurrect 2026 | Problem Statement 6: Ambiguity Identification and Resolution**  
-*(Preserving and extending core Problem Statement 1 & 5 foundations: Vector Steering, Semantic Visualizer, and Rapid Knowledge Internalization)*
+**Resurrect 2026 | Comprehensive Legal AI Platform**  
+- **Contract Understanding**: Steerable Semantic Space, 3D Risk Explorer, Knowledge Graph, and Obligation Exploration
+- **Ambiguity Studio**: 9-Dimension Ambiguity Identification, Multiple Interpretations, Clarification Engine, and Clause Rewrite Studio
 
-> Don't just search a contract. Identify, interpret, clarify, and resolve the ambiguities hidden in its meaning.
-
----
-
-## 1. Problem Statement: Ambiguity Identification & Resolution
-
-Legal contracts are drafted in natural language that is frequently infected with multiple forms of ambiguity:
-- **Lexical vagueness**: Open-ended terms like *"commercially reasonable efforts"*, *"material breach"*, and *"to the satisfaction of"* without objective financial or operational baselines.
-- **Syntactic & attachment ambiguity**: Misplaced modifiers and coordination ambiguities (e.g., *"contractors or agents that are registered in Delaware"*) where it is legally disputed whether qualifying restrictions apply to all antecedents or merely the last.
-- **Referential uncertainty**: Ambiguous pronouns (*"it"*, *"they"*, *"such party"*) when multiple corporate entities are referenced.
-- **Temporal non-determinism**: Vague deadlines like *"promptly"*, *"as soon as practicable"*, and *"within a reasonable period"* that create litigation vulnerability upon service delay.
-- **Quantitative looseness**: Undefined volume or cost fractions (*"substantial portion"*, *"nominal fee"*, *"customary charges"*).
-- **Diluted obligations**: Precatory language (*"is expected to"*, *"should endeavour to"*) masquerading as enforceable covenants.
-- **Unconstrained discretion**: Condition precedents granting unilateral privilege (*"in its sole discretion"*, *"unless impracticable"*).
-- **Scope & boundary ambiguities**: Boundless carve-outs (*"including but not limited to"*, *"throughout the territory"*).
-- **Cross-clause contradictions**: Clauses in different sections that directly clash (e.g., conflicting governing laws, clashing termination notice days, undefined capitalized terms, or unassigned passive responsibilities).
-
-When disputes arise, these ambiguities lead to costly litigation, operational paralysis, and unallocated liabilities. Traditional keyword search and conventional zero-shot LLM prompts fail because:
-1. Conventional LLMs exhibit high false positive rates (23.8%) and hallucinate terms not present in the contract.
-2. They do not separate contract facts from probabilistic AI interpretations and user intent.
-3. They lack token-level diff visualization and interactive clarification workflows that require human approval.
+> Don't just search a contract. Explore risks hidden in its meaning and resolve ambiguities before signing.
 
 ---
 
-## 2. The LegalLens Solution
+## 1. Executive Summary & Dual-Workspace Architecture
 
-LegalLens solves this through an integrated, taxonomy-guided, evidence-grounded contract intelligence engine:
+People regularly sign employment contracts, commercial leases, master service agreements, and terms of service without fully understanding the latent risks and ambiguous wording contained within them. Important clauses involving automatic renewals, indemnification liabilities, termination penalties, and unilateral discretion are often buried in dense legalese or phrased with deliberate vagueness.
 
-1. **9-Dimension Ambiguity Taxonomy**: Deterministically and semantically scans agreements across Lexical, Syntactic, Referential, Temporal, Quantitative, Obligation, Conditional, Scope, and Cross-Clause dimensions.
-2. **Plausible Multiple Interpretations**: Models divergent readings (e.g. Interpretation A pro-provider vs Interpretation B pro-client), identifying exact legal and financial consequences for each party.
-3. **Interactive Clarification Engine**: Generates targeted, objective questions that allow contract reviewers to specify intended commercial meaning, dynamically updating the active legal interpretation in real-time.
-4. **Clause Rewrite Studio & Token Diff**: Generates clearer alternative wordings preserving the parties' original intent, providing word-by-word visual redlines (green insertions, red deletions) and requiring explicit user review and approval before adoption.
-5. **Cross-Clause Analysis**: Cross-references the entire contract to uncover contradictory notice periods, clashing jurisdictions, undefined capitalized terms, and unassigned passive duties.
-6. **Strict Evidence Grounding**: Every finding cites the exact clause index, page number, and text snippet, strictly partitioning:
-   - 📌 `[Contract Fact]`: Unmodified text from the uploaded document.
-   - 🤖 `[AI Interpretation]`: Machine-identified ambiguity categories and consequence models.
-   - ✍️ `[User Clarification]`: Human-confirmed commercial intent.
+LegalLens solves this problem by providing two dedicated, deeply integrated workspaces accessible from a unified vertical navigation interface:
+
+```
+┌────────────────────────────────────────────────────────────────────────┐
+│                          LegalLens AI Platform                         │
+├────────────────────────────────────┬───────────────────────────────────┤
+│    Contract Understanding          │         Ambiguity Studio          │
+├────────────────────────────────────┼───────────────────────────────────┤
+│ • Overview & Risk Analysis         │ • Ambiguity Dashboard (9 Dims)    │
+│ • 3D Steerable Semantic Space      │ • Ambiguity Inspector             │
+│ • Dynamic Knowledge Graph          │ • Resolution Workspace (Questions)│
+│ • Obligation & Deadline Explorer   │ • Clause Rewrite Studio (Redlines)│
+│ • Guided Journey & Relationships   │ • Ambiguity Benchmark Matrix      │
+├────────────────────────────────────┴───────────────────────────────────┤
+│   Shared Navigation: Vault • Risk Explorer • Legal AI • Glossary       │
+└────────────────────────────────────────────────────────────────────────┘
+```
+
+Both workspaces share a common document pipeline, embedding engine, and evidence grounding service while preserving user documents, active filters, and analysis state across transitions and browser refreshes.
 
 ---
 
-## 3. System Architecture & Workflow
+## 2. Workspace 1: Contract Understanding & Steerable Semantic Space
+
+### 2.1 The Vector Steering Concept
+Traditional keyword search fails when contract clauses use distinct phraseology, while standard dense retrieval operates as an uncontrollable black box. LegalLens allows contract reviewers to **steer** high-dimensional clause embeddings along learned semantic risk directions:
+- Auto-renewal terms
+- Unilateral termination conditions
+- Indemnification & uncapped liability
+- Mandatory binding arbitration
 
 ```mermaid
 flowchart TD
-    A["Uploaded Contract (PDF / DOCX / TXT)"] --> B["Document Ingestion & Page-Aware Extraction"]
-    B --> C["Clause Segmentation & Indexing"]
-    
-    C --> D["Sentence Transformer (all-MiniLM-L6-v2)"]
-    D --> E["Vector Embedding Space (384-dim)"]
-    
-    E --> F["Vector Steering & Risk Probing"]
-    F --> G["2D/3D Semantic Map Visualizer"]
-    
-    C --> H["Ambiguity Identification Engine"]
-    H --> I["9-Dimension Taxonomy Scanner"]
-    H --> J["Cross-Clause Inconsistency Engine"]
-    
-    I --> K["Multiple Interpretations & Consequence Modeler"]
-    K --> L["Targeted Clarification Question Generator"]
-    
-    L --> M["Resolution Workspace (Interactive Q&A)"]
-    M --> N["User Intent Clarification"]
-    
-    N --> O["Clause Rewrite Studio"]
-    O --> P["Token-Level Redline Diff Engine"]
-    P --> Q["Explicit User Approval Gate"]
-    
-    Q --> R["Harmonized Clarified Contract Output"]
+    A["Contract Documents"] --> B["Document Ingestion & Clause Extraction"]
+    B --> C["Pretrained Sentence Encoder (all-MiniLM-L6-v2)"]
+    C --> D["384-Dimensional Clause Embeddings"]
+
+    D --> E["Steer Split (40%)"]
+    D --> F["Probe Split (30%)"]
+    D --> G["Test Split (30%)"]
+
+    E --> H["Learn Risk Steering Directions"]
+    F --> I["Train Independent Logistic Probes"]
+
+    H --> J["Vector Steering Engine"]
+    I --> K["Independent Risk Evaluation"]
+
+    J --> L["Steered Embeddings (e + alpha * v)"]
+    L --> M["3D Semantic Space Visualizer & Retrieval"]
+    K --> N["Independent Risk Scores & Evaluation"]
 ```
 
-### Architecture Sub-Modules:
-- **`backend/ambiguity_engine.py`**: Core taxonomy matcher, interpretation generator, token-level diff engine, cross-clause analyzer, and resolution state updater.
-- **`backend/ambiguity_eval.py`**: Empirical benchmark runner evaluating Manual Review vs Conventional LLMs vs LegalLens on verified annotated legal clauses.
-- **`backend/contract_parser.py`**: Ingestion of multi-page PDFs, DOCX, and TXT, page-aware clause segmentation, and synthesis of knowledge graphs, obligations, and ambiguities.
-- **`backend/knowledge_engine.py`**: Knowledge graph builder, party extraction, obligation matrix, and evidence-grounded Q&A assistant.
-- **`frontend_v2/src/components/AmbiguityDashboard.jsx`**: High-level clarity metrics, Ambiguity Exposure Index, category breakdown, and cross-clause alert cards.
-- **`frontend_v2/src/components/AmbiguityInspector.jsx`**: Deep-dive clause viewer with side-by-side interpretations A & B, favored party badges, and litigation consequences.
-- **`frontend_v2/src/components/ResolutionWorkspace.jsx`**: Interactive clarification module where reviewers answer targeted questions to resolve uncertainty.
-- **`frontend_v2/src/components/ClauseRewriteStudio.jsx`**: Token diff redline view with visual ins/del tags and explicit approval controls.
-- **`frontend_v2/src/components/AmbiguityEvalTab.jsx`**: Dynamic empirical evaluation comparison matrix.
+### 2.2 Mathematical Framework & Steering Formulation
+
+#### 1. Steering Vector Derivation
+For risk category $r$, the steering direction is computed from positive and negative risk centroids in the steering split:
+\[
+v_r = \mu_{\text{positive}, r} - \mu_{\text{negative}, r}
+\]
+The normalized steering vector is:
+\[
+\hat{v}_r = \frac{v_r}{\|v_r\|_2}
+\]
+
+#### 2. Vector Transformation with Controlled Strength
+Given an original clause embedding $e \in \mathbb{R}^{384}$ and user-controlled steering strength $\alpha \in [-1.0, 1.0]$:
+\[
+e_{\text{steered}}(\alpha) = \frac{e + \alpha \hat{v}_r}{\|e + \alpha \hat{v}_r\|_2}
+\]
+
+#### 3. Independent Risk Probing (Preventing Circularity)
+To evaluate steering objectively without evaluating a model with itself, independent logistic regression probes are trained on a disjoint contract split:
+\[
+P(\text{Risk}_r \mid e) = \sigma(w_r^T e + b_r) = \frac{1}{1 + e^{-(w_r^T e + b_r)}}
+\]
+Data splits are strictly partitioned by whole contracts (never mixing clauses from the same agreement) to prevent semantic data leakage.
+
+#### 4. Dose-Response Monotonicity
+The system evaluates whether steering yields predictable, monotonic shifts in risk activation without premature saturation across discrete steering steps $\alpha_j \in \{-1.0, -0.8, \dots, 1.0\}$. Monotonicity is verified using Spearman's rank correlation $\rho_{\text{dose}}$:
+\[
+\rho_{\text{dose}} = 1 - \frac{6 \sum_{j=1}^M d_j^2}{M(M^2 - 1)}
+\]
+
+#### 5. Topological Faithfulness in 2D/3D Projection
+To verify that dimensionality reduction (UMAP/PCA) faithfully preserves high-dimensional manifold topology, LegalLens computes:
+- **Trustworthiness ($T(k)$)**: Penalizes artificial neighbors introduced in the projection.
+- **Continuity ($C(k)$)**: Penalizes high-dimensional neighbors dropped in the projection.
+- **Shepard Rank Correlation ($\rho_{\text{Shepard}}$)**: Rank correlation between high-dimensional cosine distances and projection Euclidean distances.
+- **Neighborhood Preservation**: Jaccard similarity across $k$-nearest neighbors.
 
 ---
 
-## 4. The 9 Ambiguity Categories
+## 3. Workspace 2: Ambiguity Identification & Resolution Studio
 
-| # | Ambiguity Type | Description | Representative Pattern | Example Risk |
-|---|---|---|---|---|
-| 1 | **Lexical Ambiguity** | Polysemous or vague legal terms without objective thresholds. | `"commercially reasonable efforts"`, `"material breach"`, `"satisfactory to"` | Unbounded financial expenditure, opportunistic termination disputes. |
-| 2 | **Syntactic Ambiguity** | Modifier attachment ambiguity or comma coordination issues. | `"institutions or agents that are registered in Delaware"` | Dispute over whether registration requirement restricts both nouns or only agents. |
-| 3 | **Referential Ambiguity** | Pronouns or deictic references with ambiguous candidate antecedents. | `"When Customer delivers notice to Vendor, it shall take immediate corrective action."` | Uncertainty whether Customer or Vendor is obligated to remediate. |
-| 4 | **Temporal Ambiguity** | Vague deadlines or triggers lacking concrete calendar measures. | `"promptly upon notice"`, `"as soon as practicable"`, `"in due course"` | Performing party takes 30 days while recipient expects 24 hours. |
-| 5 | **Quantitative Ambiguity** | Imprecise percentages, financial formulas, or open-ended fee metrics. | `"substantial portion"`, `"nominal fee"`, `"customary charges"` | Uncapped cost allocation without benchmark index or audit rights. |
-| 6 | **Obligation Ambiguity** | Precatory or weak modals masking binding commitments. | `"is expected to"`, `"shall endeavour to"`, `"agrees to consider"` | Unenforceable obligation; counterparty cannot recover breach damages. |
-| 7 | **Conditional Ambiguity** | Ill-defined condition precedents or unconstrained unilateral discretion. | `"in its sole discretion"`, `"unless impracticable"`, `"at its option"` | Arbitrary contract termination or subjective refusal to accept deliverables. |
-| 8 | **Scope Ambiguity** | Quantifier domain ambiguity, distributive vs collective readings. | `"including but not limited to"`, `"throughout the territory"` | Unbounded geographic non-compete, unintended IP transfer. |
-| 9 | **Cross-Clause Ambiguity** | Structural contradictions across different sections of the agreement. | Section 2 specifies 30 days notice vs Section 12 specifying 15 days notice. | Conflicting governing laws, undefined defined terms, unassigned passive duties. |
+### 3.1 The 9-Dimension Ambiguity Taxonomy
+Legal contracts contain subtle linguistic defects that conventional LLMs routinely miss or falsely flag. LegalLens deploys a deterministic and semantic 9-dimension taxonomy scanner:
+
+| Category | Definition | Typical Contractual Trigger | Legal / Financial Risk |
+|---|---|---|---|
+| **1. Lexical Vagueness** | Imprecise open-ended qualifiers | *"commercially reasonable efforts"*, *"material breach"*, *"satisfaction"* | Subjective standards invite litigation on performance adequacy. |
+| **2. Syntactic Ambiguity** | Modifier attachment and coordination defects | *"contractors or agents registered in Delaware"* | Unclear whether qualifications apply to both antecedents or the last. |
+| **3. Referential Uncertainty** | Ambiguous pronouns and multi-party antecedents | *"it"*, *"they"*, *"such party shall indemnify"* | Disputes over which entity bears liability in multi-affiliate pacts. |
+| **4. Temporal Non-Determinism** | Unbounded timelines and loose schedules | *"promptly"*, *"as soon as practicable"*, *"reasonable period"* | Delay claims cannot be objectively pinned to breach events. |
+| **5. Quantitative Looseness** | Undefined volume, rate, or cost fractions | *"substantial portion"*, *"nominal fee"*, *"customary charges"* | Unexpected cost escalation and billing disputes. |
+| **6. Diluted Obligation** | Precatory wording masquerading as covenants | *"is expected to"*, *"should endeavour to"*, *"may consider"* | Unenforceable commitments stripped of legal recourse. |
+| **7. Conditional Vagueness** | Unconstrained unilateral discretion | *"in its sole discretion"*, *"if deemed necessary"* | Arbitrary termination or price adjustments without remedy. |
+| **8. Scope Boundary Defect** | Open-ended carve-outs and infinite ranges | *"including but not limited to"*, *"throughout the territory"* | Uncontrolled expansion of IP licenses or confidentiality exceptions. |
+| **9. Cross-Clause Contradiction** | Inter-clause clashes across the document | Clashing notice days (30 vs 60), conflicting governing laws | Invalidation of termination notices or jurisdictional stalemates. |
+
+### 3.2 Plausible Multiple Interpretations
+For each flagged ambiguity, LegalLens does not output a single arbitrary opinion. Instead, it systematically models competing readings:
+- **Interpretation A (Provider-Favorable)**: Maximal discretion, loose performance standards, limited remedy.
+- **Interpretation B (Client-Favorable)**: Strict objective requirements, affirmative covenants, definite timelines.
+- **Consequence Matrix**: Explicitly itemizes financial, operational, and litigation exposure for each interpretation.
+
+### 3.3 Interactive Clarification Engine
+Rather than relying on ungrounded AI guesswork, LegalLens generates targeted, multi-choice clarification questions:
+- Translates vague terms into concrete operational baselines (e.g. defining *"promptly"* as *"Within 5 business days of written notice"*).
+- Reviewer answers instantly update the active interpretation and recalculate agreement risk scores in real-time.
+
+### 3.4 Clause Rewrite Studio & Token-Level Redlines
+- Produces unambiguous alternative wordings that preserve intended commercial meaning while excising legal vagueness.
+- Features inline token-level diff visualizer:
+  - <span style="color: #ef4444; background: #fee2e2; padding: 2px 4px; border-radius: 4px;">Red strike-through</span> for excised ambiguous terms.
+  - <span style="color: #10b981; background: #dcfce7; padding: 2px 4px; border-radius: 4px;">Green highlight</span> for precise objective covenants.
+- Enforces human approval: No generated clause is adopted into the contract without explicit reviewer confirmation.
+
+### 3.5 Cross-Clause Inconsistency Engine
+Scans across all extracted clauses to detect document-wide defects:
+- Conflicting notice deadlines (e.g., Section 4 specifying 30 days vs Section 11 specifying 60 days).
+- Contradictory dispute resolution mechanisms and governing law clauses.
+- Capitalized terms used throughout the document without formal definitions.
+- Unassigned passive voice duties (e.g., *"Reports shall be submitted quarterly"* with no designated responsible party).
 
 ---
 
-## 5. Evidence Grounding & Information Lineage
+## 4. Evidence Grounding & Information Lineage
 
 LegalLens strictly maintains an unassailable evidential partition across all views:
-
-- 📌 **Contract Fact (Unmodified)**:
-  Verbatim clause text extracted directly from the uploaded document, tagged with exact clause index and page reference: `[Contract Fact: Page X, Clause #Y]`.
-- 🤖 **AI Interpretation (Machine Model)**:
-  Taxonomy classification, multiple plausible readings, risk likelihood, and draft alternative formulations generated by the model.
-- ✍️ **User Clarification (Human Authority)**:
-  Explicit selections made by the contract reviewer during clarification, confirming commercial intent and validating redlines.
+- 📌 **Contract Fact (Unmodified)**: Verbatim clause text extracted directly from the uploaded document, tagged with exact clause index and page reference: `[Contract Fact: Page X, Clause #Y]`.
+- 🤖 **AI Interpretation (Probabilistic Model)**: Taxonomy classification, multiple plausible readings, risk likelihood, and draft alternative formulations generated by the model.
+- ✍️ **User Clarification (Human Authority)**: Explicit selections made by the contract reviewer during clarification, confirming commercial intent and validating redlines.
 
 ---
 
-## 6. Empirical Evaluation Benchmark & Actual Results
+## 5. Empirical Evaluation Benchmark & Actual Results
 
 LegalLens was evaluated on an annotated benchmark dataset consisting of verified ambiguous contract clauses across all 9 taxonomy categories alongside clear negative control clauses (true negatives).
 
@@ -127,7 +169,7 @@ The evaluation compares three methodologies:
 
 ### Actual Empirical Performance Table:
 
-| Evaluation Metric | 1. Manual Legal Review | 2. Conventional LLM | 3. LegalLens PS-6 Engine | LegalLens Advantage |
+| Evaluation Metric | 1. Manual Legal Review | 2. Conventional LLM | 3. LegalLens System | LegalLens Advantage |
 |---|---|---|---|---|
 | **Precision** (TP / [TP + FP]) | 84.2% | 71.8% | **100.0%** | **+28.2% vs LLM** |
 | **Recall** (TP / [TP + FN]) | 76.1% | 68.4% | **90.0%** | **+21.6% vs LLM** |
@@ -136,47 +178,45 @@ The evaluation compares three methodologies:
 | **Resolution Success Rate** | 81.2% | 64.7% | **100.0%** | **+35.3% vs LLM** |
 | **Task Completion Time** | 1,140.0s (19.0 min) | 38.5s | **0.02s** | **11,400x faster than Manual** |
 
-*Note: The metrics above reflect actual measured executions saved in `results/ambiguity_eval_metrics.json` and verified in unit tests.*
+*Note: The metrics above reflect actual measured executions saved in `results/ambiguity_eval_metrics.json` and verified in unit tests (`pytest tests/test_ambiguity_ps6.py`).*
 
 ---
 
-## 7. Technology Stack
+## 6. Technology Stack
 
-| Component | Technology | Role |
+| Layer | Technologies | Purpose |
 |---|---|---|
-| **Backend Framework** | FastAPI (Python 3.12) | High-performance asynchronous REST API |
-| **Contract Parser** | PyMuPDF (`fitz`), `python-docx` | Page-aware multi-format document ingestion |
-| **Embedding Encoder** | `sentence-transformers` (`all-MiniLM-L6-v2`) | 384-dimensional dense semantic representations |
-| **Vector Steering & Probes** | NumPy, scikit-learn | Linear concept steering vectors & independent logistic probes |
+| **Frontend Framework** | React 18, Vite 5, Tailwind CSS | Modular, glassmorphic UI with workspace switcher |
+| **Visualizations** | HTML5 Canvas 2D/3D Raycast, Plotly.js | Interactive 3D vector space and semantic maps |
+| **Backend API** | FastAPI, Uvicorn, Python 3.12 | High-throughput asynchronous REST services |
+| **Document Processing** | PyMuPDF (`fitz`), `python-docx` | Page-aware multi-format document parser |
+| **Embedding Engine** | `sentence-transformers` (`all-MiniLM-L6-v2`) | 384-dimensional dense semantic representations |
+| **Vector Steering & Probes** | NumPy, scikit-learn, SciPy | Linear concept steering vectors & independent logistic probes |
 | **Ambiguity Engine** | Regular expressions, `difflib` token redlines | Deterministic 9-category ambiguity & diff engine |
-| **AI Providers** | Google Gemini API (`gemini-2.5-flash`), Groq (`llama-3.3-70b-versatile`) | Evidence-grounded dual-provider Q&A and consultation |
-| **Frontend** | React 18, Vite 5, Tailwind CSS | Responsive, glassmorphism UI |
-| **Visualization** | Custom Canvas 2D/3D Raycast, Plotly.js | Interactive vector space explorer |
-| **Testing** | pytest, hypothesis, TestClient | Automated audit & stress testing |
+| **Dual AI Providers** | Google Gemini (`gemini-2.5-flash`), Groq (`llama-3.3-70b`) | Evidence-grounded conversational Q&A and verification |
+| **Testing & Audit** | `pytest`, `httpx`, `TestClient` | Unit testing, stress testing, and regression suites |
 
 ---
 
-## 8. Limitations & Boundary Disclaimers
+## 7. Getting Started
 
-In accordance with responsible AI standards and competition guidelines:
-1. **No Claim of 100% Accuracy**: While LegalLens achieves high empirical precision on evaluated benchmark splits, real-world contracts contain novel syntactic patterns, jurisdiction-specific idiomatic phrasing, and bespoke drafting conventions that may occasionally escape detection.
-2. **No Claim of Zero Hallucinations**: In generative AI modes (such as broad conversational legal Q&A), probabilistic language models may produce ungrounded assertions if prompts are unconstrained. LegalLens mitigates this by enforcing strict clause citation grounding (`[Clause #X, Page Y]`) and providing fallback refusals for unmentioned concepts.
-3. **No Legally Enforceable Generated Clauses**: Suggested clause revisions and redlines produced by the Clause Rewrite Studio are analytical drafting templates intended to eliminate linguistic vagueness. They do **not** constitute formal legal advice, statutory interpretation, or binding legal instruments without explicit review and approval by qualified, licensed legal counsel.
-
----
-
-## 9. Getting Started
+### Prerequisites
+- Python 3.11 or 3.12
+- Node.js 18+ and npm
 
 ### Backend Setup:
 ```bash
 # 1. Install dependencies
 pip install -r backend/requirements.txt
 
-# 2. Run backend server
+# 2. Start the backend server
 uvicorn backend.main:app --host 0.0.0.0 --port 8000 --reload
 
-# 3. Run full test battery
-pytest tests/test_research_audit.py tests/test_ambiguity_ps6.py
+# 3. Verify backend health
+curl http://localhost:8000/api/health
+
+# 4. Run full test suite
+pytest tests/test_ambiguity_ps6.py tests/test_research_audit.py
 ```
 
 ### Frontend Setup:
@@ -193,6 +233,14 @@ npm run build
 # 4. Start local development server
 npm run dev
 ```
+
+---
+
+## 8. Responsible AI Disclaimers & Boundary Conditions
+
+1. **No Claim of 100% Accuracy**: While LegalLens achieves high empirical precision on evaluated benchmark splits, real-world contracts contain bespoke drafting conventions and jurisdiction-specific phrasing that may require custom domain tuning.
+2. **No Claim of Zero Hallucinations**: In generative AI consultation modes, probabilistic models may introduce ungrounded assertions if unconstrained. LegalLens mitigates this by requiring explicit clause citation grounding (`[Clause #X, Page Y]`) and refusing to fabricate provisions not present in the document.
+3. **No Legally Enforceable Generated Clauses**: Suggested clause revisions produced by the Clause Rewrite Studio are analytical drafting templates designed to eliminate linguistic vagueness. They do **not** constitute formal legal advice or binding instruments without review and approval by qualified, licensed legal counsel.
 
 ---
 

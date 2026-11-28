@@ -167,6 +167,88 @@ h1, h2, h3, h4, h5, h6 {
   padding-left: 30px;
 }
 
+/* ── Vertical Sidebar Workspace Selector ── */
+.sidebar-workspace-wrap {
+  margin: 14px 0 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.workspace-selector-label {
+  font-size: 0.68rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #94a3b8;
+  padding: 0 4px;
+}
+
+.workspace-segmented-control {
+  background: #f1f5f9;
+  border-radius: 10px;
+  padding: 3px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  border: 1px solid #e2e8f0;
+}
+
+.workspace-segmented-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 7px;
+  border: none;
+  background: transparent;
+  color: #64748b;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  text-align: left;
+  width: 100%;
+}
+
+.workspace-segmented-btn:hover {
+  background: rgba(255, 255, 255, 0.7);
+  color: #1e293b;
+}
+
+.workspace-segmented-btn .ws-btn-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #cbd5e1;
+  transition: all 0.15s ease;
+  flex-shrink: 0;
+}
+
+.workspace-segmented-btn.active.understanding {
+  background: #ffffff;
+  color: #2563eb;
+  font-weight: 700;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+.workspace-segmented-btn.active.understanding .ws-btn-dot {
+  background: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.2);
+}
+
+.workspace-segmented-btn.active.ambiguity {
+  background: #ffffff;
+  color: #7c3aed;
+  font-weight: 700;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+.workspace-segmented-btn.active.ambiguity .ws-btn-dot {
+  background: #7c3aed;
+  box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.2);
+}
+
 .sidebar-section-label {
   font-size: 0.7rem;
   font-weight: 800;
@@ -230,6 +312,27 @@ h1, h2, h3, h4, h5, h6 {
 
 .sidebar-nav-btn.active .nav-icon {
   color: #2563eb;
+}
+
+.sidebar-nav-btn.active.ambiguity-item {
+  background: #faf5ff;
+  color: #7c3aed;
+  font-weight: 800;
+  border-left: 3px solid #7c3aed;
+  border-radius: 4px 12px 12px 4px;
+}
+
+.sidebar-nav-btn.active.ambiguity-item .nav-icon {
+  color: #7c3aed;
+}
+
+.sidebar-nav-btn:hover.ambiguity-item {
+  background: #faf5ff;
+  color: #6d28d9;
+}
+
+.sidebar-nav-btn:hover.ambiguity-item .nav-icon {
+  color: #7c3aed;
 }
 
 .sidebar-footer {

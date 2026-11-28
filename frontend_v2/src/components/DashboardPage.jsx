@@ -14,24 +14,59 @@ import ResolutionWorkspace from "./ResolutionWorkspace";
 import ClauseRewriteStudio from "./ClauseRewriteStudio";
 import AmbiguityEvalTab from "./AmbiguityEvalTab";
 
-export default function DashboardPage({ onNavigate, onExploreContract, onContractUploaded }) {
+export default function DashboardPage({
+  onNavigate,
+  onExploreContract,
+  onContractUploaded,
+  activeWorkspace = "understanding",
+  onWorkspaceChange,
+  activeTab = "dashboard",
+  onSelectTab,
+  analysisResult: propAnalysisResult,
+  setAnalysisResult: propSetAnalysisResult,
+}) {
   const { t } = useLanguage();
   const [file, setFile] = useState(null);
   const [isDragging, setIsDragging] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [uploadStatusText, setUploadStatusText] = useState("");
-  const [analysisResult, setAnalysisResult] = useState(null);
+  const [localAnalysisResult, setLocalAnalysisResult] = useState(null);
   const [uploadError, setUploadError] = useState(null);
 
-  // Knowledge Internalization UI Tabs (Resurrect 2026 Problem Statement 1 & 6)
-  const [activeKnowledgeTab, setActiveKnowledgeTab] = useState("overview");
+  const analysisResult = propAnalysisResult !== undefined ? propAnalysisResult : localAnalysisResult;
+  const setAnalysisResult = (res) => {
+    setLocalAnalysisResult(res);
+    if (propSetAnalysisResult) propSetAnalysisResult(res);
+  };
+
+  // Active view inside the workspace
+  const [activeKnowledgeTab, setActiveKnowledgeTab] = useState(() => {
+    if (activeTab && activeTab !== "dashboard") return activeTab;
+    return activeWorkspace === "ambiguity" ? "ambiguity_dashboard" : "overview";
+  });
+
   const [isNavDropdownOpen, setIsNavDropdownOpen] = useState(false);
   const navDropdownRef = useRef(null);
   const [cognitiveMode, setCognitiveMode] = useState("plain"); // "plain" vs "expert"
   const [highlightedClauseIndex, setHighlightedClauseIndex] = useState(null);
 
-  // Problem Statement 6: Ambiguity Identification & Resolution State
+  // Sync activeKnowledgeTab when activeTab or activeWorkspace changes from parent/sidebar
+  useEffect(() => {
+    if (activeTab && activeTab !== "dashboard") {
+      setActiveKnowledgeTab(activeTab);
+    } else if (activeTab === "dashboard") {
+      if (activeWorkspace === "understanding") {
+        if (["ambiguity_dashboard", "ambiguity_inspector", "ambiguity_resolver", "ambiguity_rewrite", "ambiguity_eval"].includes(activeKnowledgeTab)) {
+          setActiveKnowledgeTab("overview");
+        }
+      } else if (activeWorkspace === "ambiguity") {
+        setActiveKnowledgeTab("ambiguity_dashboard");
+      }
+    }
+  }, [activeTab, activeWorkspace]);
+
+  // Ambiguity Identification & Resolution State
   const [focusedAmbiguity, setFocusedAmbiguity] = useState(null);
   const [selectedAmbiguityCategory, setSelectedAmbiguityCategory] = useState("all");
 
@@ -83,11 +118,13 @@ export default function DashboardPage({ onNavigate, onExploreContract, onContrac
   const handleOpenResolver = (ambiguityItem) => {
     setFocusedAmbiguity(ambiguityItem);
     setActiveKnowledgeTab("ambiguity_resolver");
+    if (onSelectTab) onSelectTab("ambiguity_resolver");
   };
 
   const handleOpenRewriteStudio = (ambiguityItem) => {
     setFocusedAmbiguity(ambiguityItem);
     setActiveKnowledgeTab("ambiguity_rewrite");
+    if (onSelectTab) onSelectTab("ambiguity_rewrite");
   };
 
   // Clause filtering state for results explorer
@@ -625,7 +662,7 @@ Data protection audits shall be performed every calendar quarter, and reports sh
             <div className="analysis-results-container">
               {/* Knowledge Understanding Platform Ribbon with Navigation Menu Button */}
               {(() => {
-                const navCategories = [
+                const allNavCategories = [
                   {
                     id: "understanding",
                     label: "Contract Understanding",
@@ -652,7 +689,7 @@ Data protection audits shall be performed every calendar quarter, and reports sh
                   },
                   {
                     id: "ambiguity",
-                    label: "Ambiguity Studio (PS-6)",
+                    label: "Ambiguity Studio",
                     shortLabel: "Ambiguity Studio",
                     icon: "🔍",
                     items: [
@@ -664,6 +701,10 @@ Data protection audits shall be performed every calendar quarter, and reports sh
                     ],
                   },
                 ];
+
+                const navCategories = activeWorkspace === "ambiguity"
+                  ? allNavCategories.filter((c) => c.id === "ambiguity")
+                  : allNavCategories.filter((c) => c.id !== "ambiguity");
 
                 const allItems = navCategories.flatMap((c) =>
                   c.items.map((it) => ({ ...it, categoryId: c.id, categoryLabel: c.label }))
@@ -679,7 +720,7 @@ Data protection audits shall be performed every calendar quarter, and reports sh
                         type="button"
                         className="kp-nav-menu-btn"
                         onClick={() => setIsNavDropdownOpen((prev) => !prev)}
-                        title="Click to switch dashboard view (13 views across 3 categories)"
+                        title={`Click to switch dashboard view (${allItems.length} views)`}
                       >
                         <span className="kp-nav-menu-icon">{activeItem?.icon}</span>
                         <span className="kp-nav-menu-label">
@@ -696,8 +737,12 @@ Data protection audits shall be performed every calendar quarter, and reports sh
                       {isNavDropdownOpen && (
                         <div className="kp-nav-dropdown-menu animate-scale-in">
                           <div className="kp-nav-dropdown-header">
-                            <span className="dropdown-heading">🧭 Jump to View</span>
-                            <span className="dropdown-subtag">13 Options</span>
+                            <span className="dropdown-heading">
+                              🧭 {activeWorkspace === "ambiguity" ? "Ambiguity Studio Views" : "Contract Understanding Views"}
+                            </span>
+                            <span className="dropdown-subtag">
+                              {activeWorkspace === "ambiguity" ? "5 Studio Tools" : "8 Intelligence Views"}
+                            </span>
                           </div>
                           <div className="kp-nav-dropdown-body">
                             {navCategories.map((cat) => (
@@ -716,6 +761,7 @@ Data protection audits shall be performed every calendar quarter, and reports sh
                                         className={`kp-nav-dropdown-item ${isSelected ? "selected" : ""}`}
                                         onClick={() => {
                                           setActiveKnowledgeTab(it.id);
+                                          if (onSelectTab) onSelectTab(it.id);
                                           setIsNavDropdownOpen(false);
                                         }}
                                       >

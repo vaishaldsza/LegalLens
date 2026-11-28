@@ -25,7 +25,8 @@ const DEMO_PROFILES = [
 ];
 
 // Navigation menu options (Home removed as requested)
-const NAV_ITEMS = [
+// ── Workspace 1: Contract Understanding Navigation ──
+const UNDERSTANDING_NAV_ITEMS = [
   {
     id: "dashboard",
     label: "Dashboard",
@@ -82,7 +83,7 @@ const NAV_ITEMS = [
   },
   {
     id: "eval",
-    label: "Evaluation",
+    label: "Evaluations",
     icon: (
       <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
@@ -92,6 +93,122 @@ const NAV_ITEMS = [
   {
     id: "how_it_works",
     label: "How it works",
+    icon: (
+      <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+      </svg>
+    ),
+  },
+];
+
+// ── Workspace 2: Ambiguity Studio Navigation ──
+const AMBIGUITY_NAV_ITEMS = [
+  {
+    id: "ambiguity_dashboard",
+    label: "Ambiguity Dashboard",
+    isShared: false,
+    icon: (
+      <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+      </svg>
+    ),
+  },
+  {
+    id: "ambiguity_inspector",
+    label: "Ambiguity Inspector",
+    isShared: false,
+    icon: (
+      <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <circle cx="11" cy="11" r="8" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-4.35-4.35" />
+      </svg>
+    ),
+  },
+  {
+    id: "ambiguity_resolver",
+    label: "Resolution Workspace",
+    isShared: false,
+    icon: (
+      <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+      </svg>
+    ),
+  },
+  {
+    id: "ambiguity_rewrite",
+    label: "Clause Rewrite Studio",
+    isShared: false,
+    icon: (
+      <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+      </svg>
+    ),
+  },
+  {
+    id: "ambiguity_eval",
+    label: "Ambiguity Benchmark",
+    isShared: false,
+    icon: (
+      <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 6l3 1m0 0l-3 9a5.002 5.002 0 006.001 0M6 7l3 9M6 7l6-2m6 2l3-1m-3 1l-3 9a5.002 5.002 0 006.001 0M18 7l3 9m-3-9l-6-2m0-2v2m0 16V5m0 16H9m3 0h3" />
+      </svg>
+    ),
+  },
+  // Shared Navigation Accessible from Ambiguity Studio
+  {
+    id: "vault",
+    label: "Vault",
+    isShared: true,
+    icon: (
+      <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4" />
+      </svg>
+    ),
+  },
+  {
+    id: "explore",
+    label: "Risk Explorer",
+    isShared: true,
+    icon: (
+      <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 2a10 10 0 100 20 10 10 0 000-20zm0 18a8 8 0 110-16 8 8 0 010 16zm-1-13l4 4-7 3 3-7z" />
+      </svg>
+    ),
+  },
+  {
+    id: "legal_ai",
+    label: "Legal AI",
+    isShared: true,
+    icon: (
+      <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" />
+      </svg>
+    ),
+  },
+  {
+    id: "glossary",
+    label: "Glossary",
+    isShared: true,
+    icon: (
+      <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+      </svg>
+    ),
+  },
+  {
+    id: "community",
+    label: "Community",
+    isShared: true,
+    icon: (
+      <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
+      </svg>
+    ),
+  },
+  {
+    id: "how_it_works",
+    label: "How it works",
+    isShared: true,
     icon: (
       <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -113,6 +230,25 @@ export default function App() {
   const [activeSet, setActiveSet] = useState("after");
   const [corpusSource, setCorpusSource] = useState("dataset"); // "dataset" | "uploaded"
   const [uploadedInfo, setUploadedInfo] = useState(null);
+
+  // Active Workspace: "understanding" | "ambiguity" (persisted across reloads)
+  const [activeWorkspace, setActiveWorkspace] = useState(() => {
+    try {
+      return localStorage.getItem("legallens_active_workspace") || "understanding";
+    } catch {
+      return "understanding";
+    }
+  });
+
+  // Global analysis result (shared across workspaces and preserved across refreshes)
+  const [analysisResult, setAnalysisResult] = useState(() => {
+    try {
+      const cached = localStorage.getItem("legallens_current_analysis");
+      return cached ? JSON.parse(cached) : null;
+    } catch {
+      return null;
+    }
+  });
 
   const [mapData, setMapData] = useState(null);
   const [searchData, setSearchData] = useState(null);
@@ -146,6 +282,14 @@ export default function App() {
   };
 
   const handleContractUploaded = (data) => {
+    setAnalysisResult(data);
+    try {
+      if (data) {
+        localStorage.setItem("legallens_current_analysis", JSON.stringify(data));
+      } else {
+        localStorage.removeItem("legallens_current_analysis");
+      }
+    } catch {}
     const info = {
       loaded: true,
       filename: data?.document_name || "Uploaded Contract",
@@ -155,6 +299,33 @@ export default function App() {
     setCorpusSource("uploaded");
     setSearchData(null);
   };
+
+  const handleWorkspaceChange = (newWs) => {
+    setActiveWorkspace(newWs);
+    try {
+      localStorage.setItem("legallens_active_workspace", newWs);
+    } catch {}
+
+    if (newWs === "understanding") {
+      if (["ambiguity_dashboard", "ambiguity_inspector", "ambiguity_resolver", "ambiguity_rewrite", "ambiguity_eval"].includes(activeTab)) {
+        setActiveTab("dashboard");
+      }
+    } else if (newWs === "ambiguity") {
+      if (activeTab === "dashboard" || activeTab === "eval") {
+        setActiveTab("ambiguity_dashboard");
+      }
+    }
+  };
+
+  useEffect(() => {
+    if (analysisResult && !uploadedInfo) {
+      setUploadedInfo({
+        loaded: true,
+        filename: analysisResult.document_name || "Uploaded Contract",
+        clauses_count: analysisResult.overall_summary?.total_clauses || analysisResult.clauses?.length || 0,
+      });
+    }
+  }, [analysisResult]);
 
   useEffect(() => {
     fetchHealth()
@@ -279,25 +450,63 @@ export default function App() {
                 </h1>
               </div>
               <span className="sidebar-tagline">Semantic Risk Intelligence</span>
+
+              {/* ── Workspace Selector (Contract Understanding vs Ambiguity Studio) ── */}
+              <div className="sidebar-workspace-wrap">
+                <div className="workspace-selector-label">Workspace</div>
+                <div className="workspace-segmented-control">
+                  <button
+                    type="button"
+                    className={`workspace-segmented-btn ${activeWorkspace === "understanding" ? "active understanding" : ""}`}
+                    onClick={() => handleWorkspaceChange("understanding")}
+                    title="Switch to Contract Understanding workspace"
+                  >
+                    <span className="ws-btn-dot"></span>
+                    <span className="ws-btn-label">Contract Understanding</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`workspace-segmented-btn ${activeWorkspace === "ambiguity" ? "active ambiguity" : ""}`}
+                    onClick={() => handleWorkspaceChange("ambiguity")}
+                    title="Switch to Ambiguity Studio workspace"
+                  >
+                    <span className="ws-btn-dot"></span>
+                    <span className="ws-btn-label">Ambiguity Studio</span>
+                  </button>
+                </div>
+              </div>
+
               <div style={{ marginTop: "12px", display: "flex", justifyContent: "flex-start" }}>
                 <LanguageSelector />
               </div>
             </div>
 
-            <div className="sidebar-section-label">{t("nav_menu_label", "Navigation Menu")}</div>
+            <div className="sidebar-section-label">
+              {activeWorkspace === "understanding" ? "Contract Understanding" : "Ambiguity Studio"}
+            </div>
 
-            {/* Vertical Menu Items (Home removed) */}
+            {/* Vertical Menu Items dynamically organized by active workspace */}
             <nav className="sidebar-nav">
-              {NAV_ITEMS.map((item) => (
-                <button
-                  key={item.id}
-                  onClick={() => setActiveTab(item.id)}
-                  className={`sidebar-nav-btn ${activeTab === item.id ? "active" : ""}`}
-                >
-                  <span className="nav-icon">{item.icon}</span>
-                  <span>{t("nav_" + item.id, item.label)}</span>
-                </button>
-              ))}
+              {(activeWorkspace === "understanding" ? UNDERSTANDING_NAV_ITEMS : AMBIGUITY_NAV_ITEMS).map((item, idx) => {
+                const isActive = activeTab === item.id;
+                const isAmbiguityActive = activeWorkspace === "ambiguity" && isActive && !item.isShared;
+                return (
+                  <React.Fragment key={item.id}>
+                    {activeWorkspace === "ambiguity" && item.isShared && idx === 5 && (
+                      <div className="sidebar-section-label" style={{ marginTop: 14, paddingTop: 10, borderTop: "1px solid #f1f5f9" }}>
+                        Shared Navigation
+                      </div>
+                    )}
+                    <button
+                      onClick={() => setActiveTab(item.id)}
+                      className={`sidebar-nav-btn ${isActive ? "active" : ""} ${isAmbiguityActive ? "ambiguity-item" : ""}`}
+                    >
+                      <span className="nav-icon">{item.icon}</span>
+                      <span>{t("nav_" + item.id, item.label)}</span>
+                    </button>
+                  </React.Fragment>
+                );
+              })}
             </nav>
           </div>
 
@@ -368,7 +577,7 @@ export default function App() {
             />
           )}
 
-          {activeTab === "dashboard" && (
+          {["dashboard", "ambiguity_dashboard", "ambiguity_inspector", "ambiguity_resolver", "ambiguity_rewrite", "ambiguity_eval"].includes(activeTab) && (
             <DashboardPage
               onNavigate={(tab) => setActiveTab(tab)}
               onContractUploaded={handleContractUploaded}
@@ -376,6 +585,12 @@ export default function App() {
                 setCorpusSource("uploaded");
                 setActiveTab("explore");
               }}
+              activeWorkspace={activeWorkspace}
+              onWorkspaceChange={handleWorkspaceChange}
+              activeTab={activeTab}
+              onSelectTab={setActiveTab}
+              analysisResult={analysisResult}
+              setAnalysisResult={handleContractUploaded}
             />
           )}
 
