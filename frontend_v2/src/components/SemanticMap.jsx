@@ -21,11 +21,16 @@ function getRobustBounds(vals) {
 
 export default function SemanticMap({ mapData, searchData, method, onMethodChange, risks, activeSet, setActiveSet }) {
   const canvasRef = useRef(null);
+  const wrapperRef = useRef(null);
+
   const [viewDim, setViewDim] = useState("3d"); // "3d" | "2d"
   const [overlay, setOverlay] = useState("none");
   const [hovered, setHovered] = useState(null);
   const [tooltipPos, setTooltipPos] = useState({ x: 0, y: 0 });
   const [faithData, setFaithData] = useState(null);
+
+  // Dynamic canvas sizing to match container
+  const [canvasSize, setCanvasSize] = useState({ width: 720, height: 480 });
 
   // De-congestion & Spread multiplier (default 1.9 for spacious point distribution)
   const [spread, setSpread] = useState(1.9);
@@ -42,11 +47,37 @@ export default function SemanticMap({ mapData, searchData, method, onMethodChang
 
   // Animation frame ref for smooth auto-rotation
   const animFrameRef = useRef(null);
-  // Store projected 3D coordinates for fast hit-testing / raycasting
+  // Store projected 3D & 2D coordinates for fast, accurate hit-testing
   const projectedPointsRef = useRef([]);
+  const projectedPoints2DRef = useRef([]);
 
   useEffect(() => {
     fetchFaithfulness().then(setFaithData).catch(() => {});
+  }, []);
+
+  // Responsive Canvas Sizing via ResizeObserver
+  useEffect(() => {
+    const updateSize = () => {
+      if (!wrapperRef.current) return;
+      const rect = wrapperRef.current.getBoundingClientRect();
+      const w = Math.max(480, Math.floor(rect.width));
+      const h = Math.min(560, Math.max(420, Math.floor(w * 0.62)));
+      setCanvasSize((prev) => {
+        if (Math.abs(prev.width - w) > 2 || Math.abs(prev.height - h) > 2) {
+          return { width: w, height: h };
+        }
+        return prev;
+      });
+    };
+
+    updateSize();
+    const ro = new ResizeObserver(updateSize);
+    if (wrapperRef.current) ro.observe(wrapperRef.current);
+    window.addEventListener("resize", updateSize);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", updateSize);
+    };
   }, []);
 
   const points = mapData?.points || [];
@@ -201,8 +232,11 @@ export default function SemanticMap({ mapData, searchData, method, onMethodChang
       }
 
       // Draw background points with airy radius and soft opacity
+      const proj2DList = [];
       points.forEach((p) => {
         const [cx, cy] = toCoords2D(p.x, p.y, w, h);
+        proj2DList.push({ point: p, sx: cx, sy: cy });
+
         let color = "#94a3b8";
         if (overlay === "distortion" && p.distortion != null) {
           const d = Math.max(0, Math.min(1, p.distortion));
@@ -238,6 +272,29 @@ export default function SemanticMap({ mapData, searchData, method, onMethodChang
         }
         ctx.restore();
       });
+
+      // Highlight Hovered Point in 2D with High-Contrast Halo
+      if (hovered) {
+        const hItem = proj2DList.find((item) => item.point.id === hovered.id);
+        if (hItem) {
+          ctx.save();
+          ctx.strokeStyle = "#0284c7";
+          ctx.lineWidth = 3;
+          ctx.shadowColor = "rgba(2, 132, 199, 0.75)";
+          ctx.shadowBlur = 9;
+          ctx.beginPath();
+          ctx.arc(hItem.sx, hItem.sy, 9, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath();
+          ctx.arc(hItem.sx, hItem.sy, 4.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      projectedPoints2DRef.current = proj2DList;
 
       // 2D Query vector
       if (searchData?.query_point_before && searchData?.query_point_after) {
@@ -410,6 +467,30 @@ export default function SemanticMap({ mapData, searchData, method, onMethodChang
         ctx.restore();
       });
 
+      // Highlight Hovered Point in 3D with High-Contrast Halo
+      if (hovered) {
+        const hItem = projectedList.find((item) => item.point.id === hovered.id);
+        if (hItem) {
+          const baseR = (origSet.has(hItem.point.id) || steerSet.has(hItem.point.id)) ? 3.8 : 2.0;
+          const radius = Math.max(1.4, baseR * hItem.perspective * 0.78);
+
+          ctx.save();
+          ctx.strokeStyle = "#0284c7";
+          ctx.lineWidth = 3;
+          ctx.shadowColor = "rgba(2, 132, 199, 0.75)";
+          ctx.shadowBlur = 9;
+          ctx.beginPath();
+          ctx.arc(hItem.sx, hItem.sy, Math.max(8, radius * 2.5), 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath();
+          ctx.arc(hItem.sx, hItem.sy, Math.max(4, radius * 1.2), 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
       // 5. Draw 3D Query Vector (Before -> After)
       if (searchData?.query_point_before && searchData?.query_point_after) {
         const qb = searchData.query_point_before;
@@ -477,21 +558,31 @@ export default function SemanticMap({ mapData, searchData, method, onMethodChang
         }
       }
     }
-  }, [points, overlay, searchData, activeSet, bounds2D, bounds3D, risks, viewDim, rotX, rotY, zoom, pan, spread, project3D, toCoords2D]);
+  }, [points, overlay, searchData, activeSet, bounds2D, bounds3D, risks, viewDim, rotX, rotY, zoom, pan, spread, project3D, toCoords2D, hovered, canvasSize]);
 
-  // ─── Mouse Handlers (Orbit, Pan, Zoom, Tooltips) ────────────────
+  // ─── Mouse Handlers (Orbit, Pan, Zoom, Accurate Hit-Testing) ────────────────
   const handleMouseDown = (e) => {
     setIsDragging(true);
     setDragMode(e.button === 2 || e.shiftKey ? "pan" : "rotate");
     setLastMouse({ x: e.clientX, y: e.clientY });
+    setHovered(null);
   };
 
   const handleMouseMove = (e) => {
     const canvas = canvasRef.current;
+    const wrapper = wrapperRef.current;
     if (!canvas || !points.length) return;
-    const rect = canvas.getBoundingClientRect();
-    const mx = e.clientX - rect.left;
-    const my = e.clientY - rect.top;
+
+    const canvasRect = canvas.getBoundingClientRect();
+    if (!canvasRect.width || !canvasRect.height) return;
+
+    // Scaling ratio between canvas internal resolution (buffer) and CSS display pixels
+    const scaleX = canvas.width / canvasRect.width;
+    const scaleY = canvas.height / canvasRect.height;
+
+    // Mouse position in CSS display pixels relative to canvas
+    const mouseCssX = e.clientX - canvasRect.left;
+    const mouseCssY = e.clientY - canvasRect.top;
 
     if (isDragging) {
       const dx = e.clientX - lastMouse.x;
@@ -500,48 +591,73 @@ export default function SemanticMap({ mapData, searchData, method, onMethodChang
 
       if (viewDim === "3d") {
         if (dragMode === "pan") {
-          setPan((prev) => ({ x: prev.x + dx, y: prev.y + dy }));
+          setPan((prev) => ({ x: prev.x + dx * scaleX, y: prev.y + dy * scaleY }));
         } else {
           setRotY((prev) => (prev + dx * 0.007) % (Math.PI * 2));
           setRotX((prev) => Math.max(-1.3, Math.min(1.3, prev + dy * 0.007)));
         }
       } else {
         // 2D Pan
-        setPan((prev) => ({ x: prev.x + dx, y: prev.y + dy }));
+        setPan((prev) => ({ x: prev.x + dx * scaleX, y: prev.y + dy * scaleY }));
       }
       return;
     }
 
-    // Hit-testing / Raycasting
+    // Hit-testing / Raycasting in display pixel space
+    // Strict proximity threshold: 10 display pixels around point center.
+    // Finds the strictly closest contract point under the cursor; blank space (>10px) is ignored.
+    const hitThresholdCss = 10;
+    let closest = null;
+    let minD = hitThresholdCss;
+
     if (viewDim === "2d") {
-      let closest = null;
-      let minD = 12;
-      points.forEach((p) => {
-        const [cx, cy] = toCoords2D(p.x, p.y, canvas.width, canvas.height);
-        const d = Math.hypot(mx - cx, my - cy);
-        if (d < minD) {
-          minD = d;
-          closest = p;
-        }
-      });
-      setHovered(closest);
-      setTooltipPos({ x: mx + 14, y: my - 14 });
-    } else {
-      let closest = null;
-      let minD = 12;
-      const list = projectedPointsRef.current || [];
-      for (let i = list.length - 1; i >= 0; i--) {
-        const item = list[i];
-        const d = Math.hypot(mx - item.sx, my - item.sy);
+      const list2D = projectedPoints2DRef.current || [];
+      for (let i = 0; i < list2D.length; i++) {
+        const item = list2D[i];
+        const pScreenX = item.sx / scaleX;
+        const pScreenY = item.sy / scaleY;
+        const d = Math.hypot(mouseCssX - pScreenX, mouseCssY - pScreenY);
         if (d < minD) {
           minD = d;
           closest = item.point;
-          break;
         }
       }
-      setHovered(closest);
-      setTooltipPos({ x: mx + 14, y: my - 14 });
+    } else {
+      const list3D = projectedPointsRef.current || [];
+      for (let i = 0; i < list3D.length; i++) {
+        const item = list3D[i];
+        const pScreenX = item.sx / scaleX;
+        const pScreenY = item.sy / scaleY;
+        const d = Math.hypot(mouseCssX - pScreenX, mouseCssY - pScreenY);
+        if (d < minD) {
+          minD = d;
+          closest = item.point;
+        }
+      }
     }
+
+    setHovered(closest);
+
+    // Compute tooltip position relative to wrapper container
+    const wrapperRect = wrapper ? wrapper.getBoundingClientRect() : canvasRect;
+    const wrapperMouseX = e.clientX - wrapperRect.left;
+    const wrapperMouseY = e.clientY - wrapperRect.top;
+
+    let tx = wrapperMouseX + 16;
+    let ty = wrapperMouseY - 14;
+
+    // Viewport-aware boundary clamping so tooltip never overflows or clips
+    if (tx + 290 > wrapperRect.width) {
+      tx = Math.max(10, wrapperMouseX - 296);
+    }
+    if (ty < 12) {
+      ty = wrapperMouseY + 20;
+    }
+    if (ty + 180 > wrapperRect.height) {
+      ty = Math.max(12, wrapperRect.height - 190);
+    }
+
+    setTooltipPos({ x: tx, y: ty });
   };
 
   const handleMouseUp = () => {
@@ -715,11 +831,11 @@ export default function SemanticMap({ mapData, searchData, method, onMethodChang
       </div>
 
       {/* ── Canvas Visualizer ── */}
-      <div className="canvas-wrapper" style={{ position: "relative" }}>
+      <div className="canvas-wrapper" ref={wrapperRef} style={{ position: "relative" }}>
         <canvas
           ref={canvasRef}
-          width={640}
-          height={460}
+          width={canvasSize.width}
+          height={canvasSize.height}
           onMouseDown={handleMouseDown}
           onMouseMove={handleMouseMove}
           onMouseUp={handleMouseUp}
@@ -729,7 +845,12 @@ export default function SemanticMap({ mapData, searchData, method, onMethodChang
             setIsDragging(false);
             setHovered(null);
           }}
-          style={{ cursor: isDragging ? "grabbing" : "grab" }}
+          style={{
+            width: "100%",
+            height: `${canvasSize.height}px`,
+            display: "block",
+            cursor: isDragging ? "grabbing" : "crosshair",
+          }}
         />
 
         {/* Controls HUD Badge */}
@@ -749,6 +870,7 @@ export default function SemanticMap({ mapData, searchData, method, onMethodChang
             alignItems: "center",
             gap: 8,
             backdropFilter: "blur(4px)",
+            zIndex: 5,
           }}
         >
           <span>
