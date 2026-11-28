@@ -11,17 +11,16 @@ export default function ClauseRewriteStudio({
   const [selectedAmbiguityId, setSelectedAmbiguityId] = useState(
     focusedAmbiguity?.id || ambiguities[0]?.id || null
   );
-
-  const activeFinding = ambiguities.find((a) => a.id === selectedAmbiguityId) || ambiguities[0] || null;
-
   const [selectedRewriteId, setSelectedRewriteId] = useState(null);
   const [editableRevisedText, setEditableRevisedText] = useState("");
-  const [isEditingCustom, setIsEditingCustom] = useState(false);
   const [diffData, setDiffData] = useState(null);
   const [isDiffLoading, setIsDiffLoading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [feedback, setFeedback] = useState("");
   const [copied, setCopied] = useState(false);
+  const [isEditingCustom, setIsEditingCustom] = useState(false);
+
+  const activeFinding = ambiguities.find((a) => a.id === selectedAmbiguityId) || ambiguities[0] || null;
 
   useEffect(() => {
     if (focusedAmbiguity?.id) {
@@ -32,21 +31,22 @@ export default function ClauseRewriteStudio({
   useEffect(() => {
     if (activeFinding) {
       const rewrites = activeFinding.suggested_rewrites || [];
-      const defaultRw = rewrites.find((r) => r.id === activeFinding.active_rewrite_id) || rewrites[0] || null;
-      if (defaultRw) {
-        setSelectedRewriteId(defaultRw.id);
-        setEditableRevisedText(defaultRw.revised_text);
-        if (defaultRw.diff) {
-          setDiffData(defaultRw.diff);
-        } else {
-          loadDiff(activeFinding.original_text, defaultRw.revised_text);
-        }
-      } else {
-        setEditableRevisedText(activeFinding.original_text);
-        setDiffData(null);
-      }
+      const initial = rewrites[0] || {
+        id: "rw_default",
+        label: "Clarified Formulation",
+        revised_text: activeFinding.original_text,
+        rationale: "Default wording.",
+      };
+      setSelectedRewriteId(initial.id);
+      setEditableRevisedText(initial.revised_text);
       setIsEditingCustom(false);
       setFeedback("");
+
+      if (initial.diff) {
+        setDiffData(initial.diff);
+      } else {
+        loadDiff(activeFinding.original_text, initial.revised_text);
+      }
     }
   }, [activeFinding?.id]);
 
@@ -56,7 +56,6 @@ export default function ClauseRewriteStudio({
       const res = await computeRewriteDiff({ originalText: orig, revisedText: rev });
       setDiffData(res);
     } catch {
-      // Fallback simple word diff
       setDiffData(null);
     } finally {
       setIsDiffLoading(false);
@@ -130,10 +129,24 @@ export default function ClauseRewriteStudio({
 
   if (!activeFinding) {
     return (
-      <div className="bg-slate-800/60 border border-slate-700/80 rounded-xl p-12 text-center text-slate-400">
-        <div className="text-3xl mb-2">✏️</div>
-        <h4 className="font-semibold text-slate-200">No Ambiguity Selected for Rewriting</h4>
-        <p className="text-xs text-slate-400 mt-1">Upload a contract and select an ambiguous clause to suggest clearer wording.</p>
+      <div
+        className="playbook-card glass empty-state-box"
+        style={{
+          background: "rgba(255, 255, 255, 0.95)",
+          border: "2px dashed #cbd5e1",
+          borderRadius: 16,
+          padding: "48px 24px",
+          textAlign: "center",
+          color: "#0f172a",
+        }}
+      >
+        <div style={{ fontSize: "2.8rem", marginBottom: 12 }}>✏️</div>
+        <h3 style={{ color: "#0f172a", fontSize: "1.15rem", fontWeight: 800, margin: "0 0 6px 0" }}>
+          No Ambiguity Selected for Rewriting
+        </h3>
+        <p style={{ color: "#475569", fontSize: "0.88rem", margin: 0, fontStyle: "normal" }}>
+          Upload a contract and select an ambiguous clause to suggest clearer wording.
+        </p>
       </div>
     );
   }
@@ -142,163 +155,249 @@ export default function ClauseRewriteStudio({
   const currentRw = rewrites.find((r) => r.id === selectedRewriteId) || rewrites[0] || {};
 
   return (
-    <div className="clause-rewrite-studio space-y-6">
-      {/* Studio Header */}
-      <div className="bg-slate-800/80 border border-slate-700/80 rounded-xl p-4 shadow flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-        <div>
-          <h3 className="font-semibold text-slate-100 flex items-center gap-2">
-            <span>✏️</span> Clause Rewrite Studio & Visual Diff
-            <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-mono">
-              Redline Verification
-            </span>
-          </h3>
-          <p className="text-xs text-slate-400">
-            Suggest clearer alternative wording while preserving intended meaning. Highlight changes and require explicit user approval.
-          </p>
-        </div>
+    <div className="clause-rewrite-studio space-y-6" style={{ color: "#0f172a" }}>
+      {/* ── Studio Header ── */}
+      <div className="playbook-card glass" style={{ marginBottom: 20, padding: "20px 24px" }}>
+        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 16 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            <span style={{ fontSize: "1.5rem" }}>✏️</span>
+            <div>
+              <h3 style={{ display: "flex", alignItems: "center", gap: 10, margin: 0, color: "#0f172a", fontSize: "1.2rem", fontWeight: 800 }}>
+                Clause Rewrite Studio & Visual Diff
+                <span className="playbook-badge" style={{ background: "#ecfdf5", color: "#059669", border: "1px solid #a7f3d0", margin: 0 }}>
+                  Redline Verification
+                </span>
+              </h3>
+              <p style={{ margin: "4px 0 0", color: "#475569", fontSize: "0.85rem" }}>
+                Suggest clearer alternative wording while preserving intended meaning. Highlight changes and require explicit user approval.
+              </p>
+            </div>
+          </div>
 
-        {/* Clause Switcher */}
-        <div className="flex items-center gap-2 w-full md:w-auto">
-          <label className="text-xs text-slate-400 font-medium whitespace-nowrap">Clause:</label>
-          <select
-            value={selectedAmbiguityId || ""}
-            onChange={(e) => setSelectedAmbiguityId(e.target.value)}
-            className="bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-emerald-500 w-full md:w-64 font-mono"
-          >
-            {ambiguities.map((a) => (
-              <option key={a.id} value={a.id}>
-                Clause #{a.clause_index} - {a.type_name} ({a.status})
-              </option>
-            ))}
-          </select>
+          {/* Clause Switcher */}
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <label style={{ fontSize: "0.82rem", fontWeight: 700, color: "#334155", whiteSpace: "nowrap" }}>Clause:</label>
+            <select
+              value={selectedAmbiguityId || ""}
+              onChange={(e) => setSelectedAmbiguityId(e.target.value)}
+              style={{
+                background: "#ffffff",
+                border: "1px solid #cbd5e1",
+                borderRadius: 8,
+                padding: "6px 12px",
+                fontSize: "0.82rem",
+                color: "#0f172a",
+                fontWeight: 600,
+                outline: "none",
+              }}
+            >
+              {ambiguities.map((a) => (
+                <option key={a.id} value={a.id}>
+                  Clause #{a.clause_index} - {a.type_name} ({a.status})
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
       </div>
 
-      {/* Preset Rewriting Options */}
-      <div className="bg-slate-800/60 border border-slate-700/70 rounded-xl p-4 shadow space-y-3">
-        <div className="flex items-center justify-between">
-          <span className="text-xs font-semibold uppercase tracking-wider text-slate-300">
+      {/* ── Preset Rewriting Options ── */}
+      <div className="playbook-card glass" style={{ marginBottom: 20, padding: "20px" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+          <span style={{ fontSize: "0.82rem", fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.05em", color: "#334155" }}>
             Suggested Alternative Formulations ({rewrites.length})
           </span>
-          <span className="text-xs text-slate-400 font-mono">
+          <span style={{ fontSize: "0.75rem", color: "#64748b", fontFamily: "monospace" }}>
             {activeFinding.type_name} • Clause #{activeFinding.clause_index}
           </span>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          {rewrites.map((rw) => (
-            <div
-              key={rw.id}
-              onClick={() => handleSelectRewritePreset(rw)}
-              className={`p-3 rounded-lg border text-xs cursor-pointer transition flex flex-col justify-between ${
-                selectedRewriteId === rw.id && !isEditingCustom
-                  ? "bg-emerald-950/40 border-emerald-500/70 ring-1 ring-emerald-500/30 text-slate-100"
-                  : "bg-slate-900/60 border-slate-700/80 hover:bg-slate-900/90 text-slate-300"
-              }`}
-            >
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <span className="font-bold text-slate-200">{rw.label}</span>
-                  {rw.approval_status === "approved" && (
-                    <span className="text-[10px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono">
-                      ✓ Approved
-                    </span>
-                  )}
+        <div className="playbook-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 14 }}>
+          {rewrites.map((rw) => {
+            const isSelected = selectedRewriteId === rw.id && !isEditingCustom;
+            return (
+              <div
+                key={rw.id}
+                onClick={() => handleSelectRewritePreset(rw)}
+                className="playbook-entry"
+                style={{
+                  background: isSelected ? "#f0fdf4" : "#ffffff",
+                  borderColor: isSelected ? "#10b981" : "#e2e8f0",
+                  boxShadow: isSelected ? "0 2px 8px rgba(16, 185, 129, 0.15)" : "none",
+                  cursor: "pointer",
+                  display: "flex",
+                  flexDirection: "column",
+                  justifyContent: "space-between",
+                }}
+              >
+                <div>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
+                    <span style={{ fontWeight: 800, color: "#0f172a", fontSize: "0.88rem" }}>{rw.label}</span>
+                    {rw.approval_status === "approved" && (
+                      <span className="playbook-badge" style={{ background: "#d1fae5", color: "#065f46", margin: 0 }}>
+                        ✓ Approved
+                      </span>
+                    )}
+                  </div>
+                  <p style={{ color: "#475569", fontSize: "0.82rem", margin: 0, fontStyle: "normal", lineHeight: 1.5 }}>
+                    {rw.rationale}
+                  </p>
                 </div>
-                <p className="text-[11px] text-slate-400 line-clamp-2">
-                  {rw.rationale}
-                </p>
+                <div style={{ borderTop: "1px solid #f1f5f9", paddingTop: 8, marginTop: 10, fontSize: "0.75rem", color: isSelected ? "#059669" : "#64748b", fontWeight: 700, display: "flex", justifyContent: "space-between" }}>
+                  <span>{isSelected ? "● Active in Diff View" : "Click to view diff"}</span>
+                  <span>→</span>
+                </div>
               </div>
-              <div className="mt-2 text-[10px] text-emerald-400 font-mono flex items-center justify-between">
-                <span>{selectedRewriteId === rw.id && !isEditingCustom ? "● Active in Diff View" : "Click to view diff"}</span>
-                <span>→</span>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
 
-      {/* Visual Diff View: Original vs Revised */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+      {/* ── Visual Diff View: Original vs Revised ── */}
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: 20, marginBottom: 20 }}>
         {/* Left: Original Clause Text */}
-        <div className="bg-slate-800/70 border border-slate-700/80 rounded-xl p-4 shadow space-y-3">
-          <div className="flex items-center justify-between border-b border-slate-700/60 pb-2.5">
-            <span className="text-xs font-semibold uppercase tracking-wider text-rose-300 flex items-center gap-1.5 font-mono">
+        <div className="playbook-card glass" style={{ padding: "20px" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "1px solid #e2e8f0", paddingBottom: 10, marginBottom: 12 }}>
+            <span style={{ fontSize: "0.78rem", fontWeight: 800, textTransform: "uppercase", color: "#b91c1c", display: "flex", alignItems: "center", gap: 6 }}>
               <span>📄</span> Original Contract Clause #{activeFinding.clause_index}
             </span>
-            <span className="text-[11px] font-mono text-slate-400">
+            <span style={{ fontSize: "0.75rem", fontFamily: "monospace", color: "#64748b" }}>
               Page {activeFinding.page} • Contract Fact
             </span>
           </div>
 
-          <div className="p-4 rounded-lg bg-slate-950/80 border border-slate-800 text-xs text-slate-200 leading-relaxed font-serif min-h-[160px]">
+          <div
+            style={{
+              padding: "16px",
+              borderRadius: 8,
+              background: "#fef2f2",
+              border: "1px solid #fecaca",
+              fontSize: "0.88rem",
+              color: "#1e293b",
+              lineHeight: 1.6,
+              fontFamily: "serif",
+              minHeight: 140,
+            }}
+          >
             "{activeFinding.original_text}"
           </div>
 
-          <div className="text-[11px] text-rose-300/80 font-mono bg-rose-500/10 p-2 rounded border border-rose-500/20">
+          <div
+            style={{
+              fontSize: "0.78rem",
+              color: "#991b1b",
+              background: "#fee2e2",
+              padding: "8px 12px",
+              borderRadius: 6,
+              border: "1px solid #fecaca",
+              marginTop: 10,
+              fontFamily: "monospace",
+            }}
+          >
             Ambiguous Element: <strong>"{activeFinding.ambiguous_span}"</strong>
           </div>
         </div>
 
         {/* Right: Revised Clause Text (Editable) */}
-        <div className="bg-slate-800/70 border border-emerald-500/40 rounded-xl p-4 shadow space-y-3">
-          <div className="flex items-center justify-between border-b border-slate-700/60 pb-2.5">
-            <span className="text-xs font-semibold uppercase tracking-wider text-emerald-300 flex items-center gap-1.5 font-mono">
+        <div className="playbook-card glass" style={{ padding: "20px" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "1px solid #e2e8f0", paddingBottom: 10, marginBottom: 12 }}>
+            <span style={{ fontSize: "0.78rem", fontWeight: 800, textTransform: "uppercase", color: "#047857", display: "flex", alignItems: "center", gap: 6 }}>
               <span>✏️</span> Suggested Clearer Revision
             </span>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={handleCopy}
-                className="text-[11px] text-slate-300 hover:text-emerald-300 font-mono transition"
-              >
-                {copied ? "✓ Copied!" : "📋 Copy"}
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={handleCopy}
+              className="btn-text-link"
+              style={{ fontSize: "0.78rem", cursor: "pointer" }}
+            >
+              {copied ? "✓ Copied!" : "📋 Copy"}
+            </button>
           </div>
 
           <textarea
-            rows={6}
+            rows={5}
             value={editableRevisedText}
             onChange={handleCustomTextChange}
-            className="w-full p-4 rounded-lg bg-slate-950/80 border border-emerald-500/30 text-xs text-slate-100 leading-relaxed font-serif focus:outline-none focus:border-emerald-500 min-h-[160px]"
+            style={{
+              width: "100%",
+              padding: "16px",
+              borderRadius: 8,
+              background: "#f0fdf4",
+              border: "1px solid #a7f3d0",
+              fontSize: "0.88rem",
+              color: "#1e293b",
+              lineHeight: 1.6,
+              fontFamily: "serif",
+              minHeight: 140,
+              boxSizing: "border-box",
+              outline: "none",
+            }}
           />
 
-          <div className="text-[11px] text-emerald-300/90 font-mono bg-emerald-500/10 p-2 rounded border border-emerald-500/20 flex items-center justify-between">
+          <div
+            style={{
+              fontSize: "0.78rem",
+              color: "#065f46",
+              background: "#d1fae5",
+              padding: "8px 12px",
+              borderRadius: 6,
+              border: "1px solid #a7f3d0",
+              marginTop: 10,
+              display: "flex",
+              justifyContent: "space-between",
+            }}
+          >
             <span>Rationale: {currentRw.rationale || "Rewritten to eliminate subjective interpretation while preserving intent."}</span>
-            {isEditingCustom && <span className="text-amber-300 font-bold ml-2">(Custom Edits)</span>}
+            {isEditingCustom && <strong style={{ color: "#b45309" }}>(Custom Edits)</strong>}
           </div>
         </div>
       </div>
 
-      {/* Visual Token Diff Highlights */}
-      <div className="bg-slate-800/70 border border-slate-700/80 rounded-xl p-5 shadow space-y-3">
-        <div className="flex items-center justify-between border-b border-slate-700/60 pb-2.5">
-          <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-200 flex items-center gap-2">
+      {/* ── Visual Token Diff Highlights ── */}
+      <div className="playbook-card glass" style={{ marginBottom: 20, padding: "20px" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "1px solid #e2e8f0", paddingBottom: 10, marginBottom: 12 }}>
+          <h4 style={{ margin: 0, fontSize: "0.82rem", fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.05em", color: "#334155", display: "flex", alignItems: "center", gap: 6 }}>
             <span>🔬</span> Token-Level Change Redline
           </h4>
 
           {diffData && (
-            <div className="flex items-center gap-3 text-xs font-mono">
-              <span className="text-emerald-400">+{diffData.words_added} words</span>
-              <span className="text-rose-400">-{diffData.words_deleted} words</span>
-              <span className="text-slate-400">Similarity: {Math.round(diffData.similarity_score * 100)}%</span>
+            <div style={{ display: "flex", alignItems: "center", gap: 12, fontSize: "0.78rem", fontFamily: "monospace" }}>
+              <span style={{ color: "#047857", fontWeight: 700 }}>+{diffData.words_added} words</span>
+              <span style={{ color: "#b91c1c", fontWeight: 700 }}>-{diffData.words_deleted} words</span>
+              <span style={{ color: "#475569" }}>Similarity: {Math.round(diffData.similarity_score * 100)}%</span>
             </div>
           )}
         </div>
 
         {/* Diff Display Tokens */}
-        <div className="p-4 rounded-lg bg-slate-950/80 border border-slate-800 text-xs leading-relaxed font-serif">
+        <div
+          style={{
+            padding: "16px",
+            borderRadius: 8,
+            background: "#ffffff",
+            border: "1px solid #e2e8f0",
+            fontSize: "0.88rem",
+            lineHeight: 1.8,
+            fontFamily: "serif",
+          }}
+        >
           {diffData?.tokens ? (
-            <div className="flex flex-wrap gap-1 items-center">
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 4, alignItems: "center" }}>
               {diffData.tokens.map((tok, idx) => {
                 if (tok.type === "equal") {
-                  return <span key={idx} className="text-slate-200">{tok.text}</span>;
+                  return <span key={idx} style={{ color: "#1e293b" }}>{tok.text}</span>;
                 } else if (tok.type === "delete") {
                   return (
                     <del
                       key={idx}
-                      className="bg-rose-500/25 text-rose-300 line-through px-1 rounded border border-rose-500/40"
+                      style={{
+                        background: "#fee2e2",
+                        color: "#991b1b",
+                        textDecoration: "line-through",
+                        padding: "2px 6px",
+                        borderRadius: 4,
+                        border: "1px solid #fecaca",
+                      }}
                       title="Removed ambiguous text"
                     >
                       {tok.text}
@@ -308,7 +407,15 @@ export default function ClauseRewriteStudio({
                   return (
                     <ins
                       key={idx}
-                      className="bg-emerald-500/25 text-emerald-200 no-underline font-semibold px-1 rounded border border-emerald-500/40"
+                      style={{
+                        background: "#dcfce7",
+                        color: "#166534",
+                        textDecoration: "none",
+                        fontWeight: 700,
+                        padding: "2px 6px",
+                        borderRadius: 4,
+                        border: "1px solid #bbf7d0",
+                      }}
                       title="Clarified objective wording"
                     >
                       {tok.text}
@@ -319,31 +426,40 @@ export default function ClauseRewriteStudio({
               })}
             </div>
           ) : (
-            <div className="text-slate-400 text-xs italic">
+            <div style={{ color: "#64748b", fontSize: "0.85rem", fontStyle: "italic" }}>
               {isDiffLoading ? "Calculating redline tokens..." : "Diff view ready."}
             </div>
           )}
         </div>
       </div>
 
-      {/* User Approval Workflow & Mandatory Disclaimer */}
-      <div className="bg-slate-900/90 border border-slate-700 rounded-xl p-5 shadow space-y-4">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+      {/* ── User Approval Workflow & Mandatory Disclaimer ── */}
+      <div className="playbook-card glass" style={{ padding: "20px" }}>
+        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 14, marginBottom: 12 }}>
           <div>
-            <h4 className="text-xs font-semibold text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
+            <h4 style={{ margin: 0, fontSize: "0.85rem", fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.05em", color: "#0f172a", display: "flex", alignItems: "center", gap: 6 }}>
               <span>✍️</span> Explicit User Review & Approval
             </h4>
-            <p className="text-xs text-slate-400 mt-0.5">
+            <p style={{ margin: "4px 0 0", fontSize: "0.82rem", color: "#475569" }}>
               LegalLens requires explicit human approval before any rewritten clause is adopted.
             </p>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <button
               type="button"
               disabled={isSaving}
               onClick={handleRejectRevision}
-              className="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-xs font-semibold transition"
+              style={{
+                background: "#ffffff",
+                border: "1px solid #cbd5e1",
+                color: "#475569",
+                padding: "8px 16px",
+                borderRadius: 8,
+                fontSize: "0.82rem",
+                fontWeight: 700,
+                cursor: "pointer",
+              }}
             >
               Reject / Keep Original
             </button>
@@ -352,7 +468,17 @@ export default function ClauseRewriteStudio({
               type="button"
               disabled={isSaving}
               onClick={handleApproveRevision}
-              className="px-5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-semibold shadow-lg shadow-emerald-600/20 transition flex items-center gap-1.5"
+              style={{
+                background: "linear-gradient(135deg, #059669 0%, #047857 100%)",
+                color: "#ffffff",
+                padding: "8px 18px",
+                borderRadius: 8,
+                fontSize: "0.82rem",
+                fontWeight: 700,
+                cursor: "pointer",
+                border: "none",
+                boxShadow: "0 2px 8px rgba(5, 150, 105, 0.25)",
+              }}
             >
               <span>{isSaving ? "Saving..." : "✓ Approve Revision"}</span>
             </button>
@@ -360,17 +486,38 @@ export default function ClauseRewriteStudio({
         </div>
 
         {feedback && (
-          <div className={`p-2.5 rounded-lg text-xs font-mono ${feedback.startsWith("✓") ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30" : "bg-rose-500/20 text-rose-300"}`}>
+          <div
+            style={{
+              padding: "10px",
+              borderRadius: 8,
+              fontSize: "0.82rem",
+              fontFamily: "monospace",
+              marginBottom: 12,
+              background: feedback.startsWith("✓") ? "#ecfdf5" : "#fee2e2",
+              color: feedback.startsWith("✓") ? "#065f46" : "#b91c1c",
+              border: feedback.startsWith("✓") ? "1px solid #a7f3d0" : "1px solid #fecaca",
+            }}
+          >
             {feedback}
           </div>
         )}
 
         {/* Mandatory Enforceability & Grounding Disclaimer */}
-        <div className="p-3 rounded-lg bg-slate-950/60 border border-slate-800/80 text-[11px] text-slate-500 space-y-1">
-          <div className="font-semibold text-slate-400 flex items-center gap-1.5">
+        <div
+          style={{
+            padding: "12px 16px",
+            borderRadius: 8,
+            background: "#f8fafc",
+            border: "1px solid #e2e8f0",
+            fontSize: "0.78rem",
+            color: "#64748b",
+            lineHeight: 1.5,
+          }}
+        >
+          <div style={{ fontWeight: 700, color: "#475569", display: "flex", alignItems: "center", gap: 6, marginBottom: 4 }}>
             <span>⚠️</span> Statutory Notice & Non-Enforceability Disclaimer
           </div>
-          <p>
+          <p style={{ margin: 0 }}>
             LegalLens does not claim 100% accuracy, zero hallucinations, or legally enforceable generated clauses.
             The revised clauses and redline differences provided above are AI-assisted draft suggestions based on
             clarification prompts. They do not constitute formal legal counsel, statutory interpretations, or guaranteed

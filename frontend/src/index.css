@@ -205,4 +205,91 @@ h1, h2, h3, h4, h5, h6 {
 .highlight-warning::after {
   background-color: rgba(245, 158, 11, 0.3); /* subtle amber marker */
 }
-
+
+/* -----------------------------------------------------------------------
+   PROBLEM STATEMENT 6: AMBIGUITY IDENTIFICATION & RESOLUTION STUDIO
+   ----------------------------------------------------------------------- */
+
+.ambiguity-dashboard,
+.ambiguity-inspector,
+.ambiguity-eval-tab,
+.resolution-workspace,
+.clause-rewrite-studio {
+  width: 100%;
+  max-width: 1240px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  color: #f1f5f9;
+  font-family: inherit;
+  box-sizing: border-box;
+}
+
+.ambiguity-dashboard *,
+.ambiguity-inspector *,
+.ambiguity-eval-tab *,
+.resolution-workspace *,
+.clause-rewrite-studio * {
+  box-sizing: border-box;
+}
+
+/* Table styling for benchmark matrix */
+.ambiguity-eval-tab table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.ambiguity-eval-tab th,
+.ambiguity-eval-tab td {
+  padding: 12px 14px;
+}
+
+.ambiguity-eval-tab tbody tr {
+  border-bottom: 1px solid rgba(51, 65, 85, 0.6);
+  transition: background-color 0.15s ease;
+}
+
+.ambiguity-eval-tab tbody tr:hover {
+  background-color: rgba(15, 23, 42, 0.6);
+}
+
+.ambiguity-inspector select {
+  background-color: #0f172a;
+  color: #f1f5f9;
+  border: 1px solid #334155;
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 0.75rem;
+  font-family: inherit;
+  outline: none;
+  cursor: pointer;
+  transition: border-color 0.15s ease;
+}
+
+.ambiguity-inspector select:focus {
+  border-color: #6366f1;
+}
+
+.ambiguity-inspector select option {
+  background-color: #0f172a;
+  color: #f1f5f9;
+}
+
+/* Explicit High-Contrast Rules for Ambiguity Studio Navigation & Texts */
+.ambiguity-studio-page h1,
+.ambiguity-studio-page h1 span {
+  color: #ffffff !important;
+  font-weight: 800 !important;
+}
+
+.ambiguity-studio-page nav button {
+  color: #cbd5e1 !important;
+  font-weight: 600 !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+
+.ambiguity-studio-page nav button:hover {
+  color: #ffffff !important;
+}

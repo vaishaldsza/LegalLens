@@ -199,4 +199,53 @@ export const flagClause = async (flagData) => {
   });
   if (!response.ok) throw new Error("Failed to flag clause");
   return response.json();
-};
+};
+
+
+// ─────────────────────────────────────────────────────────────────────────────
+// PS-6 Ambiguity Identification and Resolution API calls
+// ─────────────────────────────────────────────────────────────────────────────
+
+const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:8000";
+
+async function ambiguityRequest(path, options = {}) {
+  const res = await fetch(`${API_BASE}${path}`, {
+    headers: { "Content-Type": "application/json" },
+    ...options,
+  });
+  if (!res.ok) {
+    let detail = `HTTP ${res.status}: ${res.statusText}`;
+    try {
+      const j = await res.json();
+      if (j?.detail) detail = typeof j.detail === "string" ? j.detail : JSON.stringify(j.detail);
+    } catch {}
+    throw new Error(detail);
+  }
+  return res.json();
+}
+
+export const detectAmbiguities = ({ clauses = [], parties = null }) =>
+  ambiguityRequest("/api/ambiguity/detect", {
+    method: "POST",
+    body: JSON.stringify({ clauses, parties }),
+  });
+
+export const clarifyAmbiguity = ({ finding, selectedAnswer, customIntent = null, approvedRewriteId = null }) =>
+  ambiguityRequest("/api/ambiguity/clarify", {
+    method: "POST",
+    body: JSON.stringify({
+      finding,
+      selected_answer: selectedAnswer,
+      custom_intent: customIntent,
+      approved_rewrite_id: approvedRewriteId,
+    }),
+  });
+
+export const computeRewriteDiff = ({ originalText, revisedText }) =>
+  ambiguityRequest("/api/ambiguity/rewrite-diff", {
+    method: "POST",
+    body: JSON.stringify({ original_text: originalText, revised_text: revisedText }),
+  });
+
+export const fetchAmbiguityEvaluation = () =>
+  ambiguityRequest("/api/ambiguity/eval");

@@ -694,9 +694,9 @@ Data protection audits shall be performed every calendar quarter, and reports sh
                     icon: "🔍",
                     items: [
                       { id: "ambiguity_dashboard", label: "Ambiguity Dashboard", icon: "🔍", count: analysisResult.ambiguity_analysis?.summary?.total_ambiguities ?? 0 },
-                      { id: "ambiguity_inspector", label: "Inspector", icon: "🔎" },
-                      { id: "ambiguity_resolver", label: "Resolver", icon: "💬" },
-                      { id: "ambiguity_rewrite", label: "Rewrite Studio", icon: "✏️" },
+                      { id: "ambiguity_inspector", label: "Ambiguity Inspector", icon: "🔎" },
+                      { id: "ambiguity_resolver", label: "Resolution Workspace", icon: "💬" },
+                      { id: "ambiguity_rewrite", label: "Clause Rewrite Studio", icon: "✏️" },
                       { id: "ambiguity_eval", label: "Ambiguity Benchmark", icon: "⚖️" },
                     ],
                   },
@@ -780,6 +780,43 @@ Data protection audits shall be performed every calendar quarter, and reports sh
                           </div>
                         </div>
                       )}
+                    </div>
+
+                    {/* Quick Studio Tool Pills (Directly visible tabs) */}
+                    <div className="kp-category-pills" style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", overflowX: "auto" }}>
+                      {(activeWorkspace === "ambiguity"
+                        ? navCategories[0]?.items
+                        : [
+                            { id: "overview", label: "Overview & Risks", icon: "📊" },
+                            { id: "graph", label: "Knowledge Graph", icon: "🕸️" },
+                            { id: "obligations", label: "Obligation Explorer", icon: "📋" },
+                            { id: "ambiguity_dashboard", label: "Ambiguity Studio", icon: "🔍" },
+                          ]
+                      )?.map((it) => {
+                        const isSelected = activeKnowledgeTab === it.id;
+                        return (
+                          <button
+                            key={it.id}
+                            type="button"
+                            className={`kp-cat-pill-btn ${isSelected ? "active" : ""}`}
+                            onClick={() => {
+                              setActiveKnowledgeTab(it.id);
+                              if (onSelectTab) onSelectTab(it.id);
+                            }}
+                            style={{
+                              color: isSelected ? "#1d4ed8" : "#1e293b",
+                              background: isSelected ? "#eff6ff" : "#ffffff",
+                              borderColor: isSelected ? "#93c5fd" : "#cbd5e1",
+                              fontWeight: isSelected ? 800 : 600,
+                              boxShadow: isSelected ? "0 2px 6px rgba(37, 99, 235, 0.15)" : "none",
+                              cursor: "pointer",
+                            }}
+                          >
+                            <span>{it.icon}</span>
+                            <span>{it.label}</span>
+                          </button>
+                        );
+                      })}
                     </div>
 
                     {/* Right Controls: 3D Explorer & Cognitive Mode */}

@@ -80,11 +80,12 @@ function Navbar() {
             {isLoggedIn ? (
               /* ── Authenticated App Nav ── */
               <div className="flex items-center gap-2">  
-                <NavLink to="/dashboard"      label="Dashboard"    current={location.pathname} />
-                <NavLink to="/vault"          label="Vault" current={location.pathname} />
-                <NavLink to="/legal-ai"       label="Legal AI"     current={location.pathname} />
-                <NavLink to="/glossary"       label="Glossary"     current={location.pathname} />
-                <NavLink to="/crowd-intel"    label="Community"  current={location.pathname} />
+                <NavLink to="/dashboard"         label="Dashboard"         current={location.pathname} />
+                <NavLink to="/vault"             label="Vault"             current={location.pathname} />
+                <NavLink to="/legal-ai"          label="Legal AI"          current={location.pathname} />
+                <NavLink to="/glossary"          label="Glossary"          current={location.pathname} />
+                <NavLink to="/crowd-intel"       label="Community"         current={location.pathname} />
+                <NavLink to="/ambiguity-studio"  label="Ambiguity Studio"  current={location.pathname} />
 
                 <div className="h-6 w-[1px] bg-slate-200 mx-2 hidden sm:block"></div>
 

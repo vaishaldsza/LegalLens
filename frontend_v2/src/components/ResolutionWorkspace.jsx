@@ -69,10 +69,24 @@ export default function ResolutionWorkspace({
 
   if (!activeFinding) {
     return (
-      <div className="bg-slate-800/60 border border-slate-700/80 rounded-xl p-12 text-center text-slate-400">
-        <div className="text-3xl mb-2">💬</div>
-        <h4 className="font-semibold text-slate-200">No Ambiguities Available for Resolution</h4>
-        <p className="text-xs text-slate-400 mt-1">Upload a contract to identify clauses requiring clarification.</p>
+      <div
+        className="playbook-card glass empty-state-box"
+        style={{
+          background: "rgba(255, 255, 255, 0.95)",
+          border: "2px dashed #cbd5e1",
+          borderRadius: 16,
+          padding: "48px 24px",
+          textAlign: "center",
+          color: "#0f172a",
+        }}
+      >
+        <div style={{ fontSize: "2.8rem", marginBottom: 12 }}>💬</div>
+        <h3 style={{ color: "#0f172a", fontSize: "1.15rem", fontWeight: 800, margin: "0 0 6px 0" }}>
+          No Ambiguities Available for Resolution
+        </h3>
+        <p style={{ color: "#475569", fontSize: "0.88rem", margin: 0, fontStyle: "normal" }}>
+          Upload a contract to identify clauses requiring clarification.
+        </p>
       </div>
     );
   }
@@ -81,132 +95,193 @@ export default function ResolutionWorkspace({
   const interpretations = activeFinding.interpretations || [];
 
   return (
-    <div className="resolution-workspace space-y-6">
-      {/* Top Header & Clause Picker */}
-      <div className="bg-slate-800/80 border border-slate-700/80 rounded-xl p-4 shadow flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-        <div>
-          <h3 className="font-semibold text-slate-100 flex items-center gap-2">
-            <span>💬</span> Interactive Clarification Engine
-            <span className="text-xs px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/30 font-mono">
-              Ground-Truth Alignment
-            </span>
-          </h3>
-          <p className="text-xs text-slate-400">
-            Eliminate legal vagueness by answering targeted questions. Your answers dynamically update interpretations and draft clear alternative clauses.
-          </p>
-        </div>
+    <div className="resolution-workspace space-y-6" style={{ color: "#0f172a" }}>
+      {/* ── Top Header & Clause Picker ── */}
+      <div className="playbook-card glass" style={{ marginBottom: 20, padding: "20px 24px" }}>
+        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 16 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            <span style={{ fontSize: "1.5rem" }}>💬</span>
+            <div>
+              <h3 style={{ display: "flex", alignItems: "center", gap: 10, margin: 0, color: "#0f172a", fontSize: "1.2rem", fontWeight: 800 }}>
+                Interactive Clarification Engine
+                <span className="playbook-badge" style={{ background: "#ede9fe", color: "#6d28d9", border: "1px solid #ddd6fe", margin: 0 }}>
+                  Ground-Truth Alignment
+                </span>
+              </h3>
+              <p style={{ margin: "4px 0 0", color: "#475569", fontSize: "0.85rem" }}>
+                Eliminate legal vagueness by answering targeted questions. Your answers dynamically update interpretations and draft clear alternative clauses.
+              </p>
+            </div>
+          </div>
 
-        {/* Clause Selector Dropdown */}
-        <div className="flex items-center gap-2 w-full md:w-auto">
-          <label className="text-xs text-slate-400 font-medium whitespace-nowrap">Select Clause:</label>
-          <select
-            value={selectedAmbiguityId || ""}
-            onChange={(e) => setSelectedAmbiguityId(e.target.value)}
-            className="bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-purple-500 w-full md:w-64 font-mono"
-          >
-            {ambiguities.map((a) => (
-              <option key={a.id} value={a.id}>
-                Clause #{a.clause_index} - {a.type_name} ({a.status})
-              </option>
-            ))}
-          </select>
+          {/* Clause Selector Dropdown */}
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <label style={{ fontSize: "0.82rem", fontWeight: 700, color: "#334155", whiteSpace: "nowrap" }}>Select Clause:</label>
+            <select
+              value={selectedAmbiguityId || ""}
+              onChange={(e) => setSelectedAmbiguityId(e.target.value)}
+              style={{
+                background: "#ffffff",
+                border: "1px solid #cbd5e1",
+                borderRadius: 8,
+                padding: "6px 12px",
+                fontSize: "0.82rem",
+                color: "#0f172a",
+                fontWeight: 600,
+                outline: "none",
+              }}
+            >
+              {ambiguities.map((a) => (
+                <option key={a.id} value={a.id}>
+                  Clause #{a.clause_index} - {a.type_name} ({a.status})
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
       </div>
 
-      {/* Main Resolution Workspace Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left Column (7 cols): Original Clause Fact & Targeted Clarification Form */}
-        <div className="lg:col-span-7 space-y-5">
+      {/* ── Main Resolution Workspace Grid ── */}
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: 20 }}>
+        {/* Left Column: Original Clause Fact & Targeted Clarification Form */}
+        <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
           {/* Card 1: Original Contract Grounding */}
-          <div className="bg-slate-800/70 border border-slate-700/80 rounded-xl p-4 shadow space-y-3">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span className="text-sm font-bold text-slate-200 font-mono">
+          <div className="playbook-card glass" style={{ padding: "20px" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <span style={{ fontWeight: 800, color: "#0f172a", fontSize: "0.95rem" }}>
                   Clause #{activeFinding.clause_index}
                 </span>
-                <span className="text-xs px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 font-mono border border-indigo-500/30">
+                <span className="playbook-badge" style={{ margin: 0 }}>
                   {activeFinding.type_name}
                 </span>
-                <span className="text-xs text-slate-400 font-mono">
+                <span style={{ fontSize: "0.75rem", color: "#64748b", fontFamily: "monospace" }}>
                   Page {activeFinding.page}
                 </span>
               </div>
               <span
-                className={`text-[11px] px-2 py-0.5 rounded-full font-mono font-medium ${
-                  activeFinding.status === "approved"
-                    ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
-                    : activeFinding.status === "clarified"
-                    ? "bg-purple-500/20 text-purple-300 border border-purple-500/40"
-                    : "bg-slate-700 text-slate-300"
-                }`}
+                className="playbook-badge"
+                style={{
+                  margin: 0,
+                  background: activeFinding.status === "approved" ? "#d1fae5" : activeFinding.status === "clarified" ? "#ede9fe" : "#f1f5f9",
+                  color: activeFinding.status === "approved" ? "#065f46" : activeFinding.status === "clarified" ? "#6d28d9" : "#475569",
+                  border: activeFinding.status === "approved" ? "1px solid #a7f3d0" : activeFinding.status === "clarified" ? "1px solid #ddd6fe" : "1px solid #cbd5e1",
+                }}
               >
                 {activeFinding.status?.toUpperCase() || "PENDING"}
               </span>
             </div>
 
-            <div className="p-3.5 rounded-lg bg-slate-950/70 border border-slate-800 text-xs text-slate-200 leading-relaxed font-serif">
+            <div
+              style={{
+                fontSize: "0.88rem",
+                color: "#1e293b",
+                lineHeight: 1.6,
+                fontFamily: "serif",
+                background: "#f8fafc",
+                padding: "12px",
+                borderRadius: 8,
+                border: "1px solid #e2e8f0",
+              }}
+            >
               "{activeFinding.original_text}"
             </div>
 
-            <div className="text-xs text-amber-300 font-mono flex items-center gap-2 bg-amber-500/10 p-2 rounded border border-amber-500/20">
+            <div
+              style={{
+                fontSize: "0.8rem",
+                color: "#92400e",
+                background: "#fef3c7",
+                border: "1px solid #fde68a",
+                borderRadius: 8,
+                padding: "8px 12px",
+                marginTop: 10,
+                display: "flex",
+                alignItems: "center",
+                gap: 8,
+              }}
+            >
               <span>⚠️</span>
               <span>Ambiguous Span: <strong>"{activeFinding.ambiguous_span}"</strong></span>
             </div>
           </div>
 
           {/* Card 2: Targeted Clarification Question & Options */}
-          <div className="bg-slate-800/70 border border-purple-500/40 rounded-xl p-5 shadow space-y-4">
-            <div className="flex items-start gap-3">
-              <div className="w-8 h-8 rounded-lg bg-purple-600/20 border border-purple-500/40 flex items-center justify-center text-lg text-purple-400">
+          <div className="playbook-card glass" style={{ padding: "20px" }}>
+            <div style={{ display: "flex", alignItems: "flex-start", gap: 10, marginBottom: 14 }}>
+              <div
+                style={{
+                  width: 32,
+                  height: 32,
+                  borderRadius: 8,
+                  background: "rgba(109, 40, 217, 0.1)",
+                  border: "1px solid rgba(109, 40, 217, 0.2)",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  fontSize: "1.1rem",
+                }}
+              >
                 ❓
               </div>
               <div>
-                <span className="text-[11px] font-semibold text-purple-300 uppercase tracking-wider">
+                <span style={{ fontSize: "0.72rem", fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.05em", color: "#6d28d9" }}>
                   Targeted Clarification Question
                 </span>
-                <h4 className="text-sm font-bold text-slate-100 mt-0.5">
+                <h4 style={{ margin: "2px 0 0", fontSize: "0.95rem", fontWeight: 800, color: "#0f172a" }}>
                   {prompt.question || `How should '${activeFinding.ambiguous_span}' be clarified?`}
                 </h4>
               </div>
             </div>
 
             {/* Multiple Choice Options */}
-            <div className="space-y-2.5 pt-2">
-              <span className="text-xs text-slate-400 font-medium">Select intended commercial meaning:</span>
-              {(prompt.options || []).map((opt, idx) => (
-                <label
-                  key={idx}
-                  className={`flex items-start gap-3 p-3 rounded-lg border text-xs cursor-pointer transition ${
-                    selectedOption === opt && !customIntent
-                      ? "bg-purple-950/40 border-purple-500/70 ring-1 ring-purple-500/30 text-slate-100"
-                      : "bg-slate-900/60 border-slate-700/80 hover:bg-slate-900/90 text-slate-300"
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="clarification_option"
-                    value={opt}
-                    checked={selectedOption === opt && !customIntent}
-                    onChange={() => {
-                      setSelectedOption(opt);
-                      setCustomIntent("");
+            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              <span style={{ fontSize: "0.78rem", fontWeight: 700, color: "#475569" }}>Select intended commercial meaning:</span>
+              {(prompt.options || []).map((opt, idx) => {
+                const isSelected = selectedOption === opt && !customIntent;
+                return (
+                  <label
+                    key={idx}
+                    style={{
+                      display: "flex",
+                      alignItems: "flex-start",
+                      gap: 10,
+                      padding: "12px",
+                      borderRadius: 10,
+                      border: isSelected ? "1px solid #6366f1" : "1px solid #e2e8f0",
+                      background: isSelected ? "#eff6ff" : "#ffffff",
+                      boxShadow: isSelected ? "0 2px 6px rgba(99, 102, 241, 0.12)" : "none",
+                      cursor: "pointer",
+                      fontSize: "0.82rem",
+                      transition: "all 0.15s ease",
                     }}
-                    className="mt-0.5 text-purple-600 focus:ring-purple-500"
-                  />
-                  <div className="flex-1">
-                    <span className="font-semibold text-slate-200">{opt}</span>
-                    {idx === (prompt.recommended_index ?? 0) && (
-                      <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono border border-emerald-500/30">
-                        Balanced Standard
-                      </span>
-                    )}
-                  </div>
-                </label>
-              ))}
+                  >
+                    <input
+                      type="radio"
+                      name="clarification_option"
+                      value={opt}
+                      checked={isSelected}
+                      onChange={() => {
+                        setSelectedOption(opt);
+                        setCustomIntent("");
+                      }}
+                      style={{ marginTop: 2 }}
+                    />
+                    <div style={{ flex: 1 }}>
+                      <span style={{ fontWeight: 700, color: "#0f172a" }}>{opt}</span>
+                      {idx === (prompt.recommended_index ?? 0) && (
+                        <span className="playbook-badge" style={{ marginLeft: 8, background: "#ecfdf5", color: "#059669", border: "1px solid #a7f3d0" }}>
+                          Balanced Standard
+                        </span>
+                      )}
+                    </div>
+                  </label>
+                );
+              })}
 
               {/* Custom Intent Option */}
-              <div className="pt-2">
-                <label className="text-xs text-slate-400 font-medium block mb-1.5">
+              <div style={{ marginTop: 6 }}>
+                <label style={{ fontSize: "0.78rem", fontWeight: 700, color: "#475569", display: "block", marginBottom: 6 }}>
                   Or provide custom commercial deal terms:
                 </label>
                 <textarea
@@ -214,18 +289,37 @@ export default function ResolutionWorkspace({
                   value={customIntent}
                   onChange={(e) => setCustomIntent(e.target.value)}
                   placeholder="e.g., within seven (7) business days following receipt of written invoice..."
-                  className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-xs text-slate-100 focus:outline-none focus:border-purple-500 placeholder-slate-500 font-mono"
+                  style={{
+                    width: "100%",
+                    background: "#ffffff",
+                    border: "1px solid #cbd5e1",
+                    borderRadius: 8,
+                    padding: "10px",
+                    fontSize: "0.82rem",
+                    color: "#0f172a",
+                    fontFamily: "monospace",
+                    boxSizing: "border-box",
+                  }}
                 />
               </div>
             </div>
 
             {/* Action Buttons */}
-            <div className="pt-3 border-t border-slate-700/60 flex flex-wrap items-center justify-between gap-3">
+            <div style={{ borderTop: "1px solid #e2e8f0", paddingTop: 14, marginTop: 14, display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: 10 }}>
               <button
                 type="button"
                 disabled={isSubmitting}
                 onClick={() => handleApplyClarification()}
-                className="px-4 py-2 rounded-lg bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white text-xs font-semibold shadow transition flex items-center gap-1.5"
+                style={{
+                  background: "linear-gradient(135deg, #7c3aed 0%, #6d28d9 100%)",
+                  color: "#ffffff",
+                  padding: "8px 16px",
+                  borderRadius: 8,
+                  fontSize: "0.82rem",
+                  fontWeight: 700,
+                  cursor: "pointer",
+                  border: "none",
+                }}
               >
                 <span>{isSubmitting ? "Updating..." : "💾 Save Clarification"}</span>
               </button>
@@ -233,52 +327,72 @@ export default function ResolutionWorkspace({
               <button
                 type="button"
                 onClick={() => onProceedToRewrite && onProceedToRewrite(activeFinding)}
-                className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow transition flex items-center gap-1.5"
+                style={{
+                  background: "linear-gradient(135deg, #059669 0%, #047857 100%)",
+                  color: "#ffffff",
+                  padding: "8px 16px",
+                  borderRadius: 8,
+                  fontSize: "0.82rem",
+                  fontWeight: 700,
+                  cursor: "pointer",
+                  border: "none",
+                }}
               >
                 <span>✏️ Proceed to Clause Rewrite Studio →</span>
               </button>
             </div>
 
             {feedbackMsg && (
-              <div className={`p-2.5 rounded-lg text-xs font-mono ${feedbackMsg.startsWith("✓") ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30" : "bg-rose-500/20 text-rose-300"}`}>
+              <div
+                style={{
+                  padding: "10px",
+                  borderRadius: 8,
+                  fontSize: "0.82rem",
+                  marginTop: 10,
+                  fontFamily: "monospace",
+                  background: feedbackMsg.startsWith("✓") ? "#ecfdf5" : "#fee2e2",
+                  color: feedbackMsg.startsWith("✓") ? "#065f46" : "#b91c1c",
+                  border: feedbackMsg.startsWith("✓") ? "1px solid #a7f3d0" : "1px solid #fecaca",
+                }}
+              >
                 {feedbackMsg}
               </div>
             )}
           </div>
         </div>
 
-        {/* Right Column (5 cols): Evidence Grounding & Updated Interpretations */}
-        <div className="lg:col-span-5 space-y-5">
+        {/* Right Column: Evidence Grounding & Updated Interpretations */}
+        <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
           {/* Strict Evidence Partition */}
-          <div className="bg-slate-800/70 border border-slate-700/80 rounded-xl p-4 shadow space-y-3">
-            <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
-              <span>🛡️</span> Grounding & Information Lineage
+          <div className="playbook-card glass" style={{ padding: "20px" }}>
+            <h4 style={{ margin: "0 0 12px 0", fontSize: "0.82rem", fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.05em", color: "#334155" }}>
+              🛡️ Grounding & Information Lineage
             </h4>
 
-            <div className="space-y-2 text-xs">
-              <div className="p-2.5 rounded bg-slate-900/80 border border-blue-500/30">
-                <span className="text-[10px] font-mono font-bold text-blue-300 uppercase block mb-1">
+            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              <div className="playbook-entry" style={{ background: "#ffffff", borderLeft: "4px solid #3b82f6" }}>
+                <span style={{ fontSize: "0.72rem", fontWeight: 800, textTransform: "uppercase", color: "#1d4ed8", display: "block", marginBottom: 2 }}>
                   📌 Contract Fact (Unmodified)
                 </span>
-                <p className="text-slate-300 text-[11px]">
+                <p style={{ color: "#334155", fontSize: "0.8rem", margin: 0, fontStyle: "normal" }}>
                   Original Clause #{activeFinding.clause_index} (Page {activeFinding.page}): verbatim contract text.
                 </p>
               </div>
 
-              <div className="p-2.5 rounded bg-slate-900/80 border border-purple-500/30">
-                <span className="text-[10px] font-mono font-bold text-purple-300 uppercase block mb-1">
+              <div className="playbook-entry" style={{ background: "#ffffff", borderLeft: "4px solid #8b5cf6" }}>
+                <span style={{ fontSize: "0.72rem", fontWeight: 800, textTransform: "uppercase", color: "#6d28d9", display: "block", marginBottom: 2 }}>
                   🤖 AI Interpretation Model
                 </span>
-                <p className="text-slate-300 text-[11px]">
+                <p style={{ color: "#334155", fontSize: "0.8rem", margin: 0, fontStyle: "normal" }}>
                   Identified as {activeFinding.type_name}. Multiple readings modeled without fabricating terms.
                 </p>
               </div>
 
-              <div className="p-2.5 rounded bg-slate-900/80 border border-emerald-500/30">
-                <span className="text-[10px] font-mono font-bold text-emerald-300 uppercase block mb-1">
+              <div className="playbook-entry" style={{ background: "#ffffff", borderLeft: "4px solid #10b981" }}>
+                <span style={{ fontSize: "0.72rem", fontWeight: 800, textTransform: "uppercase", color: "#047857", display: "block", marginBottom: 2 }}>
                   ✍️ User Clarification
                 </span>
-                <p className="text-slate-200 text-[11px] font-semibold">
+                <p style={{ color: "#0f172a", fontSize: "0.8rem", margin: 0, fontWeight: 700, fontStyle: "normal" }}>
                   {customIntent ? `"${customIntent}"` : selectedOption ? `"${selectedOption}"` : "Pending user input"}
                 </p>
               </div>
@@ -286,37 +400,40 @@ export default function ResolutionWorkspace({
           </div>
 
           {/* Active Interpretation Real-time Preview */}
-          <div className="bg-slate-800/70 border border-slate-700/80 rounded-xl p-4 shadow space-y-3">
-            <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
-              <span>⚖️</span> Active Plausible Interpretation
+          <div className="playbook-card glass" style={{ padding: "20px" }}>
+            <h4 style={{ margin: "0 0 12px 0", fontSize: "0.82rem", fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.05em", color: "#334155" }}>
+              ⚖️ Active Plausible Interpretation
             </h4>
 
-            {interpretations.map((interp, idx) => {
-              const isSelected = activeFinding.selected_interpretation_id === interp.id || idx === 0;
-              return (
-                <div
-                  key={interp.id || idx}
-                  className={`p-3 rounded-lg border text-xs space-y-1.5 transition ${
-                    isSelected
-                      ? "bg-indigo-950/40 border-indigo-500/60 ring-1 ring-indigo-500/20"
-                      : "bg-slate-900/50 border-slate-800 opacity-60"
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-slate-200">
-                      {interp.label || `Interpretation ${idx + 1}`}
-                    </span>
-                    {isSelected && (
-                      <span className="text-[10px] px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 font-mono">
-                        Active Alignment
+            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              {interpretations.map((interp, idx) => {
+                const isSelected = activeFinding.selected_interpretation_id === interp.id || idx === 0;
+                return (
+                  <div
+                    key={interp.id || idx}
+                    className="playbook-entry"
+                    style={{
+                      background: "#ffffff",
+                      borderColor: isSelected ? "#6366f1" : "#e2e8f0",
+                      boxShadow: isSelected ? "0 2px 6px rgba(99, 102, 241, 0.12)" : "none",
+                    }}
+                  >
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
+                      <span style={{ fontWeight: 800, color: "#0f172a", fontSize: "0.85rem" }}>
+                        {interp.label || `Interpretation ${idx + 1}`}
                       </span>
-                    )}
+                      {isSelected && (
+                        <span className="playbook-badge" style={{ margin: 0, background: "#e0e7ff", color: "#3730a3" }}>
+                          Active Alignment
+                        </span>
+                      )}
+                    </div>
+                    <div style={{ fontWeight: 700, color: "#334155", fontSize: "0.82rem" }}>{interp.title}</div>
+                    <p style={{ color: "#64748b", fontSize: "0.8rem", margin: "4px 0 0", fontStyle: "normal" }}>{interp.description}</p>
                   </div>
-                  <div className="font-semibold text-slate-300 text-[11px]">{interp.title}</div>
-                  <p className="text-slate-400 text-[11px]">{interp.description}</p>
-                </div>
-              );
-            })}
+                );
+              })}
+            </div>
           </div>
         </div>
       </div>

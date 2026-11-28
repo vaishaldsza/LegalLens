@@ -22,140 +22,238 @@ export default function AmbiguityInspector({
   });
 
   return (
-    <div className="ambiguity-inspector space-y-5">
-      {/* Filters Bar */}
-      <div className="bg-slate-800/80 border border-slate-700/80 rounded-xl p-4 shadow flex flex-wrap items-center justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-3">
-          {/* Category Filter */}
-          <div className="flex items-center gap-2">
-            <label className="text-xs font-medium text-slate-400">Category:</label>
-            <select
-              value={categoryFilter}
-              onChange={(e) => {
-                setCategoryFilter(e.target.value);
-                if (onSelectCategory) onSelectCategory(e.target.value);
-              }}
-              className="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-500"
-            >
-              <option value="all">All 9 Dimensions</option>
-              <option value="lexical">📖 Lexical</option>
-              <option value="syntactic">🔀 Syntactic</option>
-              <option value="referential">👥 Referential</option>
-              <option value="temporal">⏳ Temporal</option>
-              <option value="quantitative">🔢 Quantitative</option>
-              <option value="obligation">⚖️ Obligation</option>
-              <option value="conditional">❓ Conditional</option>
-              <option value="scope">🌐 Scope</option>
-              <option value="cross_clause">🔄 Cross-Clause</option>
-            </select>
+    <div className="ambiguity-inspector space-y-5" style={{ color: "#0f172a" }}>
+      {/* ── Filters Bar ── */}
+      <div className="playbook-card glass" style={{ marginBottom: 20, padding: "16px 24px" }}>
+        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 16 }}>
+          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 18 }}>
+            {/* Category Filter */}
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <label style={{ fontSize: "0.82rem", fontWeight: 700, color: "#334155" }}>Category:</label>
+              <select
+                value={categoryFilter}
+                onChange={(e) => {
+                  setCategoryFilter(e.target.value);
+                  if (onSelectCategory) onSelectCategory(e.target.value);
+                }}
+                style={{
+                  background: "#ffffff",
+                  border: "1px solid #cbd5e1",
+                  borderRadius: 8,
+                  padding: "6px 12px",
+                  fontSize: "0.82rem",
+                  color: "#0f172a",
+                  fontWeight: 600,
+                  outline: "none",
+                }}
+              >
+                <option value="all">All 9 Dimensions</option>
+                <option value="lexical">📖 Lexical</option>
+                <option value="syntactic">🔀 Syntactic</option>
+                <option value="referential">👥 Referential</option>
+                <option value="temporal">⏳ Temporal</option>
+                <option value="quantitative">🔢 Quantitative</option>
+                <option value="obligation">⚖️ Obligation</option>
+                <option value="conditional">❓ Conditional</option>
+                <option value="scope">🌐 Scope</option>
+                <option value="cross_clause">🔄 Cross-Clause</option>
+              </select>
+            </div>
+
+            {/* Severity Filter */}
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <label style={{ fontSize: "0.82rem", fontWeight: 700, color: "#334155" }}>Severity:</label>
+              <select
+                value={severityFilter}
+                onChange={(e) => setSeverityFilter(e.target.value)}
+                style={{
+                  background: "#ffffff",
+                  border: "1px solid #cbd5e1",
+                  borderRadius: 8,
+                  padding: "6px 12px",
+                  fontSize: "0.82rem",
+                  color: "#0f172a",
+                  fontWeight: 600,
+                  outline: "none",
+                }}
+              >
+                <option value="all">All Severities</option>
+                <option value="high">🔴 High Exposure</option>
+                <option value="medium">🟡 Medium Exposure</option>
+                <option value="low">🟢 Low Exposure</option>
+              </select>
+            </div>
+
+            {/* Status Filter */}
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <label style={{ fontSize: "0.82rem", fontWeight: 700, color: "#334155" }}>Resolution:</label>
+              <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                style={{
+                  background: "#ffffff",
+                  border: "1px solid #cbd5e1",
+                  borderRadius: 8,
+                  padding: "6px 12px",
+                  fontSize: "0.82rem",
+                  color: "#0f172a",
+                  fontWeight: 600,
+                  outline: "none",
+                }}
+              >
+                <option value="all">All Statuses</option>
+                <option value="unresolved">Pending Clarification</option>
+                <option value="clarified">Clarified</option>
+                <option value="approved">Approved & Resolved</option>
+              </select>
+            </div>
           </div>
 
-          {/* Severity Filter */}
-          <div className="flex items-center gap-2">
-            <label className="text-xs font-medium text-slate-400">Severity:</label>
-            <select
-              value={severityFilter}
-              onChange={(e) => setSeverityFilter(e.target.value)}
-              className="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-500"
-            >
-              <option value="all">All Severities</option>
-              <option value="high">🔴 High Exposure</option>
-              <option value="medium">🟡 Medium Exposure</option>
-              <option value="low">🟢 Low Exposure</option>
-            </select>
+          <div style={{ fontSize: "0.82rem", color: "#64748b", fontFamily: "monospace" }}>
+            Showing <strong style={{ color: "#0f172a" }}>{filteredAmbiguities.length}</strong> of {ambiguities.length} clauses
           </div>
-
-          {/* Status Filter */}
-          <div className="flex items-center gap-2">
-            <label className="text-xs font-medium text-slate-400">Resolution:</label>
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-500"
-            >
-              <option value="all">All Statuses</option>
-              <option value="unresolved">Pending Clarification</option>
-              <option value="clarified">Clarified</option>
-              <option value="approved">Approved & Resolved</option>
-            </select>
-          </div>
-        </div>
-
-        <div className="text-xs text-slate-400 font-mono">
-          Showing <strong className="text-slate-200">{filteredAmbiguities.length}</strong> of {ambiguities.length} clauses
         </div>
       </div>
 
-      {/* Main List */}
+      {/* ── Main List / Empty State ── */}
       {filteredAmbiguities.length === 0 ? (
-        <div className="bg-slate-800/40 border border-slate-700/60 rounded-xl p-12 text-center text-slate-400">
-          <div className="text-3xl mb-2">🔍</div>
-          <div className="font-semibold text-slate-300">No ambiguous clauses match selected filters</div>
-          <p className="text-xs mt-1">Try resetting the category, severity, or resolution status filters.</p>
+        <div
+          className="playbook-card glass empty-state-box"
+          style={{
+            background: "rgba(255, 255, 255, 0.95)",
+            border: "2px dashed #cbd5e1",
+            borderRadius: 16,
+            padding: "48px 24px",
+            textAlign: "center",
+          }}
+        >
+          <div style={{ fontSize: "2.8rem", marginBottom: 12 }}>🔍</div>
+          <h3 style={{ color: "#0f172a", fontSize: "1.15rem", fontWeight: 800, margin: "0 0 6px 0" }}>
+            No ambiguous clauses match selected filters
+          </h3>
+          <p style={{ color: "#475569", fontSize: "0.88rem", margin: 0, fontStyle: "normal" }}>
+            Try resetting the category, severity, or resolution status filters.
+          </p>
         </div>
       ) : (
         <div className="space-y-4">
           {filteredAmbiguities.map((item) => {
             const isExpanded = expandedId === item.id;
             const interpretations = item.interpretations || [];
-            const rewrites = item.suggested_rewrites || [];
 
             return (
               <div
                 key={item.id}
                 id={`ambiguity-card-${item.id}`}
-                className={`bg-slate-800/70 border rounded-xl transition-all shadow-md overflow-hidden ${
-                  isExpanded ? "border-indigo-500/60 ring-1 ring-indigo-500/20" : "border-slate-700/70 hover:border-slate-600"
-                }`}
+                className="playbook-card glass"
+                style={{
+                  padding: 0,
+                  overflow: "hidden",
+                  border: isExpanded ? "1px solid #6366f1" : "1px solid #e2e8f0",
+                  boxShadow: isExpanded ? "0 4px 14px rgba(99, 102, 241, 0.15)" : "var(--shadow-soft)",
+                  marginBottom: 16,
+                }}
               >
                 {/* Header Row */}
                 <div
                   onClick={() => setExpandedId(isExpanded ? null : item.id)}
-                  className="p-4 cursor-pointer flex flex-col md:flex-row md:items-center justify-between gap-3 bg-slate-850/50 hover:bg-slate-800 transition"
+                  style={{
+                    padding: "16px 20px",
+                    cursor: "pointer",
+                    display: "flex",
+                    flexWrap: "wrap",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 12,
+                    background: isExpanded ? "#f8fafc" : "#ffffff",
+                    borderBottom: isExpanded ? "1px solid #e2e8f0" : "none",
+                  }}
                 >
-                  <div className="flex items-center gap-3">
-                    <span className="text-xl">{item.icon || "📄"}</span>
+                  <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                    <span style={{ fontSize: "1.4rem" }}>{item.icon || "📄"}</span>
                     <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-bold text-slate-100 text-sm">
+                      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                        <span style={{ fontWeight: 800, color: "#0f172a", fontSize: "0.95rem" }}>
                           Clause #{item.clause_index}
                         </span>
-                        <span className="text-xs px-2 py-0.5 rounded-full font-mono bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+                        <span className="playbook-badge" style={{ margin: 0 }}>
                           {item.type_name}
                         </span>
-                        <span className="text-xs text-slate-400 font-mono">
+                        <span style={{ fontSize: "0.75rem", color: "#64748b", fontFamily: "monospace" }}>
                           Page {item.page}
                         </span>
                       </div>
-                      <div className="text-xs text-slate-300 mt-1 font-mono">
-                        Ambiguous Span: <mark className="bg-amber-500/25 text-amber-200 px-1.5 py-0.5 rounded border border-amber-500/40">{item.ambiguous_span}</mark>
+                      <div style={{ fontSize: "0.82rem", color: "#334155", marginTop: 4 }}>
+                        Ambiguous Span:{" "}
+                        <mark
+                          style={{
+                            background: "#fef3c7",
+                            color: "#92400e",
+                            padding: "2px 6px",
+                            borderRadius: 4,
+                            border: "1px solid #fde68a",
+                            fontWeight: 600,
+                          }}
+                        >
+                          {item.ambiguous_span}
+                        </mark>
                       </div>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                     {/* Severity Badge */}
                     <span
-                      className={`text-xs px-2.5 py-1 rounded-full font-mono font-medium ${
-                        item.severity === "high"
-                          ? "bg-rose-500/20 text-rose-300 border border-rose-500/40"
-                          : item.severity === "medium"
-                          ? "bg-amber-500/20 text-amber-300 border border-amber-500/40"
-                          : "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
-                      }`}
+                      className="playbook-badge"
+                      style={{
+                        margin: 0,
+                        background:
+                          item.severity === "high"
+                            ? "#fee2e2"
+                            : item.severity === "medium"
+                            ? "#fef3c7"
+                            : "#ecfdf5",
+                        color:
+                          item.severity === "high"
+                            ? "#b91c1c"
+                            : item.severity === "medium"
+                            ? "#b45309"
+                            : "#047857",
+                        border:
+                          item.severity === "high"
+                            ? "1px solid #fecaca"
+                            : item.severity === "medium"
+                            ? "1px solid #fde68a"
+                            : "1px solid #a7f3d0",
+                      }}
                     >
                       {item.severity ? item.severity.toUpperCase() : "MEDIUM"} RISK
                     </span>
 
                     {/* Status Badge */}
                     <span
-                      className={`text-xs px-2.5 py-1 rounded-full font-mono font-medium ${
-                        item.status === "approved"
-                          ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
-                          : item.status === "clarified"
-                          ? "bg-purple-500/20 text-purple-300 border border-purple-500/40"
-                          : "bg-slate-700 text-slate-300"
-                      }`}
+                      className="playbook-badge"
+                      style={{
+                        margin: 0,
+                        background:
+                          item.status === "approved"
+                            ? "#d1fae5"
+                            : item.status === "clarified"
+                            ? "#ede9fe"
+                            : "#f1f5f9",
+                        color:
+                          item.status === "approved"
+                            ? "#065f46"
+                            : item.status === "clarified"
+                            ? "#6d28d9"
+                            : "#475569",
+                        border:
+                          item.status === "approved"
+                            ? "1px solid #a7f3d0"
+                            : item.status === "clarified"
+                            ? "1px solid #ddd6fe"
+                            : "1px solid #cbd5e1",
+                      }}
                     >
                       {item.status === "approved"
                         ? "✓ APPROVED"
@@ -164,116 +262,135 @@ export default function AmbiguityInspector({
                         : "PENDING"}
                     </span>
 
-                    <span className="text-slate-400 text-sm ml-2">
+                    <span style={{ color: "#64748b", fontSize: "0.85rem", marginLeft: 4 }}>
                       {isExpanded ? "▲" : "▼"}
                     </span>
                   </div>
                 </div>
 
-                {/* Expanded Card Details */}
+                {/* Expanded Details */}
                 {isExpanded && (
-                  <div className="p-5 border-t border-slate-700/60 space-y-5 bg-slate-900/60">
-                    {/* Evidence & Original Text */}
-                    <div className="bg-slate-950/70 border border-slate-800 rounded-lg p-3.5 space-y-2">
-                      <div className="flex items-center justify-between text-xs text-slate-400">
-                        <span className="font-mono text-indigo-400 flex items-center gap-1.5">
+                  <div style={{ padding: "20px", display: "flex", flexDirection: "column", gap: 18, background: "#f8fafc" }}>
+                    {/* Original Text Fact Grounding */}
+                    <div className="playbook-entry" style={{ background: "#ffffff", padding: "16px" }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8, fontSize: "0.78rem" }}>
+                        <span style={{ color: "#4f46e5", fontWeight: 700, display: "flex", alignItems: "center", gap: 4 }}>
                           <span>📌</span> Contract Fact Grounding Citation
                         </span>
-                        <span className="font-mono text-[11px] text-slate-500">
+                        <span style={{ color: "#64748b", fontFamily: "monospace" }}>
                           Clause #{item.clause_index} • Page {item.page}
                         </span>
                       </div>
-                      <div className="text-xs text-slate-200 leading-relaxed font-serif bg-slate-900/60 p-3 rounded border border-slate-800/80">
+                      <div
+                        style={{
+                          fontSize: "0.88rem",
+                          color: "#1e293b",
+                          lineHeight: 1.6,
+                          fontFamily: "serif",
+                          background: "#f1f5f9",
+                          padding: "12px",
+                          borderRadius: 8,
+                          border: "1px solid #e2e8f0",
+                        }}
+                      >
                         "{item.original_text}"
                       </div>
-                      <div className="text-[11px] text-slate-400 italic">
+                      <div style={{ fontSize: "0.8rem", color: "#64748b", marginTop: 8, fontStyle: "italic" }}>
                         {item.explanation}
                       </div>
                     </div>
 
                     {/* Strict Distinctions Breakdown */}
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
-                      <div className="bg-slate-900/80 border border-blue-500/30 rounded-lg p-3">
-                        <div className="font-semibold text-blue-300 mb-1 flex items-center gap-1.5">
-                          <span>📄</span> Contract Fact
+                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12 }}>
+                      <div className="playbook-entry" style={{ background: "#ffffff", borderLeft: "4px solid #3b82f6" }}>
+                        <div style={{ fontWeight: 700, color: "#1d4ed8", fontSize: "0.82rem", marginBottom: 4 }}>
+                          📄 Contract Fact
                         </div>
-                        <p className="text-slate-300 text-[11px]">
+                        <p style={{ color: "#334155", fontSize: "0.8rem", margin: 0, fontStyle: "normal" }}>
                           {item.distinctions?.contract_fact || `Clause #${item.clause_index} verbatim text.`}
                         </p>
                       </div>
 
-                      <div className="bg-slate-900/80 border border-purple-500/30 rounded-lg p-3">
-                        <div className="font-semibold text-purple-300 mb-1 flex items-center gap-1.5">
-                          <span>🤖</span> AI Interpretation
+                      <div className="playbook-entry" style={{ background: "#ffffff", borderLeft: "4px solid #8b5cf6" }}>
+                        <div style={{ fontWeight: 700, color: "#6d28d9", fontSize: "0.82rem", marginBottom: 4 }}>
+                          🤖 AI Interpretation
                         </div>
-                        <p className="text-slate-300 text-[11px]">
+                        <p style={{ color: "#334155", fontSize: "0.8rem", margin: 0, fontStyle: "normal" }}>
                           {item.distinctions?.ai_interpretation || "Identified as ambiguous language with divergent readings."}
                         </p>
                       </div>
 
-                      <div className="bg-slate-900/80 border border-emerald-500/30 rounded-lg p-3">
-                        <div className="font-semibold text-emerald-300 mb-1 flex items-center gap-1.5">
-                          <span>✍️</span> User Clarification
+                      <div className="playbook-entry" style={{ background: "#ffffff", borderLeft: "4px solid #10b981" }}>
+                        <div style={{ fontWeight: 700, color: "#047857", fontSize: "0.82rem", marginBottom: 4 }}>
+                          ✍️ User Clarification
                         </div>
-                        <p className="text-slate-300 text-[11px]">
-                          {item.distinctions?.user_clarification || (item.clarification_prompt?.current_answer ? `User selected: "${item.clarification_prompt.current_answer}"` : "Pending human review in Resolution Workspace.")}
+                        <p style={{ color: "#334155", fontSize: "0.8rem", margin: 0, fontStyle: "normal" }}>
+                          {item.distinctions?.user_clarification ||
+                            (item.clarification_prompt?.current_answer
+                              ? `User selected: "${item.clarification_prompt.current_answer}"`
+                              : "Pending human review in Resolution Workspace.")}
                         </p>
                       </div>
                     </div>
 
                     {/* Plausible Multiple Interpretations */}
-                    <div className="space-y-3">
-                      <div className="flex items-center justify-between">
-                        <h5 className="font-semibold text-slate-200 text-xs uppercase tracking-wider flex items-center gap-1.5">
-                          <span>⚖️</span> Plausible Multiple Legal Interpretations ({interpretations.length})
+                    <div>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+                        <h5 style={{ margin: 0, fontSize: "0.82rem", fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.05em", color: "#334155" }}>
+                          ⚖️ Plausible Multiple Legal Interpretations ({interpretations.length})
                         </h5>
-                        <span className="text-[11px] text-slate-400">
+                        <span style={{ fontSize: "0.75rem", color: "#64748b" }}>
                           Identifies legal and financial consequences for each party
                         </span>
                       </div>
 
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                      <div className="playbook-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 14 }}>
                         {interpretations.map((interp, idx) => (
                           <div
                             key={interp.id || idx}
-                            className={`p-3.5 rounded-lg border text-xs space-y-2 transition ${
-                              item.selected_interpretation_id === interp.id
-                                ? "bg-indigo-950/40 border-indigo-500/60 ring-1 ring-indigo-500/30"
-                                : "bg-slate-900/70 border-slate-700/80"
-                            }`}
+                            className="playbook-entry"
+                            style={{
+                              background: "#ffffff",
+                              borderColor: item.selected_interpretation_id === interp.id ? "#6366f1" : "#e2e8f0",
+                              boxShadow: item.selected_interpretation_id === interp.id ? "0 2px 8px rgba(99, 102, 241, 0.15)" : "none",
+                            }}
                           >
-                            <div className="flex items-center justify-between">
-                              <span className="font-bold text-slate-100 flex items-center gap-1">
+                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
+                              <span style={{ fontWeight: 800, color: "#0f172a", fontSize: "0.85rem" }}>
                                 {idx === 0 ? "🔵" : "🟣"} {interp.label || `Reading ${idx + 1}`}
                               </span>
                               <span
-                                className={`text-[10px] px-2 py-0.5 rounded font-mono font-medium ${
-                                  interp.risk_level === "High Risk"
-                                    ? "bg-rose-500/20 text-rose-300 border border-rose-500/30"
-                                    : "bg-amber-500/20 text-amber-300 border border-amber-500/30"
-                                }`}
+                                className="playbook-badge"
+                                style={{
+                                  margin: 0,
+                                  background: interp.risk_level === "High Risk" ? "#fee2e2" : "#fef3c7",
+                                  color: interp.risk_level === "High Risk" ? "#b91c1c" : "#b45309",
+                                  fontSize: "0.7rem",
+                                }}
                               >
                                 {interp.risk_level || "Moderate Risk"}
                               </span>
                             </div>
 
-                            <div className="font-semibold text-slate-200">{interp.title}</div>
-                            <p className="text-slate-300 text-[11px] leading-relaxed">
+                            <div style={{ fontWeight: 700, color: "#0f172a", fontSize: "0.88rem", marginBottom: 4 }}>
+                              {interp.title}
+                            </div>
+                            <p style={{ color: "#475569", fontSize: "0.82rem", lineHeight: 1.5, margin: 0, fontStyle: "normal" }}>
                               {interp.description}
                             </p>
 
                             {interp.favored_party && (
-                              <div className="text-[11px] text-slate-400">
-                                Favored Party: <strong className="text-slate-200">{interp.favored_party}</strong>
+                              <div style={{ fontSize: "0.78rem", color: "#64748b", marginTop: 8 }}>
+                                Favored Party: <strong style={{ color: "#0f172a" }}>{interp.favored_party}</strong>
                               </div>
                             )}
 
                             {interp.consequences?.length > 0 && (
-                              <div className="pt-2 border-t border-slate-850 space-y-1">
-                                <span className="text-[10px] uppercase tracking-wider font-semibold text-rose-300">
+                              <div style={{ borderTop: "1px solid #f1f5f9", paddingTop: 8, marginTop: 8 }}>
+                                <span style={{ fontSize: "0.72rem", textTransform: "uppercase", fontWeight: 700, color: "#dc2626" }}>
                                   Potential Consequences:
                                 </span>
-                                <ul className="list-disc list-inside text-[11px] text-slate-400 space-y-0.5">
+                                <ul style={{ margin: "4px 0 0 16px", padding: 0, fontSize: "0.78rem", color: "#64748b" }}>
                                   {interp.consequences.map((c, cIdx) => (
                                     <li key={cIdx}>{c}</li>
                                   ))}
@@ -286,40 +403,59 @@ export default function AmbiguityInspector({
                     </div>
 
                     {/* Action Bar */}
-                    <div className="pt-3 border-t border-slate-800 flex flex-wrap items-center justify-between gap-3">
-                      <div className="text-xs text-slate-400 flex items-center gap-2">
+                    <div style={{ borderTop: "1px solid #e2e8f0", paddingTop: 14, display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+                      <div style={{ fontSize: "0.82rem" }}>
                         {item.status === "approved" && (
-                          <span className="text-emerald-400 font-mono flex items-center gap-1">
-                            <span>✓</span> Clarified wording approved by user
+                          <span style={{ color: "#059669", fontWeight: 700, fontFamily: "monospace" }}>
+                            ✓ Clarified wording approved by user
                           </span>
                         )}
                         {item.status === "clarified" && (
-                          <span className="text-purple-400 font-mono flex items-center gap-1">
-                            <span>💬</span> Clarified intent recorded: "{item.clarification_prompt?.current_answer}"
+                          <span style={{ color: "#6d28d9", fontWeight: 700, fontFamily: "monospace" }}>
+                            💬 Clarified intent recorded: "{item.clarification_prompt?.current_answer}"
                           </span>
                         )}
                         {item.status === "unresolved" && (
-                          <span className="text-amber-400 font-mono">
+                          <span style={{ color: "#d97706", fontWeight: 700, fontFamily: "monospace" }}>
                             ⚡ Requires user clarification to eliminate dispute risk
                           </span>
                         )}
                       </div>
 
-                      <div className="flex items-center gap-2.5">
+                      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                         <button
                           type="button"
                           onClick={() => onOpenResolver && onOpenResolver(item)}
-                          className="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow transition flex items-center gap-1.5"
+                          className="btn-primary"
+                          style={{
+                            background: "linear-gradient(135deg, #4f46e5 0%, #4338ca 100%)",
+                            color: "#ffffff",
+                            padding: "8px 16px",
+                            borderRadius: 8,
+                            fontSize: "0.82rem",
+                            fontWeight: 700,
+                            cursor: "pointer",
+                            border: "none",
+                          }}
                         >
-                          <span>💬</span> Clarification Engine
+                          💬 Clarification Engine
                         </button>
 
                         <button
                           type="button"
                           onClick={() => onOpenRewriteStudio && onOpenRewriteStudio(item)}
-                          className="px-3.5 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-100 text-xs font-semibold shadow transition flex items-center gap-1.5"
+                          style={{
+                            background: "#ffffff",
+                            border: "1px solid #cbd5e1",
+                            color: "#1e293b",
+                            padding: "8px 16px",
+                            borderRadius: 8,
+                            fontSize: "0.82rem",
+                            fontWeight: 700,
+                            cursor: "pointer",
+                          }}
                         >
-                          <span>✏️</span> Clause Rewrite Studio
+                          ✏️ Clause Rewrite Studio
                         </button>
                       </div>
                     </div>

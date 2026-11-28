@@ -15,6 +15,7 @@ import LegalAI from "./pages/LegalAI";
 import Glossary from "./pages/Glossary";
 import Premium from "./pages/Premium";
 import Preloader from "./components/Preloader";
+import AmbiguityStudio from "./pages/AmbiguityStudio";
 
 function App() {
   return (
@@ -34,6 +35,8 @@ function App() {
           <Route path="/legal-ai" element={<Layout><LegalAI /></Layout>} />
           <Route path="/glossary" element={<Layout><Glossary /></Layout>} />
           <Route path="/premium" element={<Layout><Premium /></Layout>} />
+          {/* PS-6 Ambiguity Studio — 5 sub-tabs via ?tab= param */}
+          <Route path="/ambiguity-studio" element={<AmbiguityStudio />} />
         </Routes>
       </BrowserRouter>
     </GoogleOAuthProvider>

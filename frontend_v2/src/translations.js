@@ -28,6 +28,11 @@ export const TRANSLATIONS = {
     nav_active_reviewer: "Active Reviewer",
     nav_menu_label: "Navigation Menu",
     nav_vector_active: "Vector Engine: Active",
+    nav_ambiguity_dashboard: "Ambiguity Dashboard",
+    nav_ambiguity_inspector: "Ambiguity Inspector",
+    nav_ambiguity_resolver: "Resolution Workspace",
+    nav_ambiguity_rewrite: "Clause Rewrite Studio",
+    nav_ambiguity_eval: "Ambiguity Benchmark",
 
     // Home Page
     home_badge: "Empowering Legal Contract Risk Intelligence with AI",

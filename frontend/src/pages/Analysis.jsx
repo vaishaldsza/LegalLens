@@ -427,6 +427,9 @@ const Analysis = () => {
               ))}
             </div>
             <div className="flex flex-wrap gap-3">
+              <button onClick={() => navigate("/ambiguity-studio")} className="flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-indigo-700 to-purple-700 hover:from-indigo-600 hover:to-purple-600 text-white rounded-xl font-black text-[10px] uppercase tracking-widest shadow-lg shadow-indigo-500/30 transition-all print:hidden">
+                🔍 Ambiguity Studio
+              </button>
               <button onClick={() => setShowEmailModal(true)} className="flex items-center gap-2 px-6 py-3 bg-white border border-slate-200 rounded-xl font-black text-[10px] uppercase tracking-widest shadow-sm hover:bg-slate-50 transition-colors">
                 <Share2 className="w-4 h-4" /> Request Sign
               </button>

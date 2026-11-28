@@ -49,14 +49,14 @@ app = FastAPI(
 # Robust CORS Configuration supporting dev servers and configurable origins
 allowed_origins_env = os.getenv(
     "ALLOWED_ORIGINS",
-    "http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000,http://127.0.0.1:3000",
+    "http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000,http://127.0.0.1:3000,http://localhost:5188,http://127.0.0.1:5188",
 )
 allowed_origins = [orig.strip() for orig in allowed_origins_env.split(",") if orig.strip()]
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=allowed_origins if "*" not in allowed_origins else ["*"],
-    allow_origin_regex=r"http://(localhost|127\.0\.0\.1):(5173|3000|8000).*",
+    allow_origin_regex=r"http://(localhost|127\.0\.0\.1):(5173|3000|5188|8000).*",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

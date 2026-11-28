@@ -2,7 +2,7 @@ import { useState, useCallback, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import Toast from "./Toast";
 import ScannerModal from "./ScannerModal";
-import { uploadContract, saveAnalysis } from "../services/api";
+import { uploadContract, saveAnalysis, detectAmbiguities } from "../services/api";
 import { saveContractToVault } from "../pages/ContractVault";
 import { isSupabaseConfigured, uploadContractFile } from "../services/supabase";
 
@@ -160,6 +160,27 @@ function UploadContract() {
       setUploadStatusText("Analysis complete!");
       sessionStorage.setItem("legalease_analysis", JSON.stringify(result));
       saveContractToVault(result, storagePath);
+
+      // Run PS-6 Ambiguity Detection in background and persist to localStorage
+      // so AmbiguityStudio page can read it without re-uploading
+      try {
+        setUploadStatusText("Detecting ambiguities...");
+        const ambResult = await detectAmbiguities({
+          clauses: result.clauses || [],
+          parties: result.parties || null,
+        });
+        // Store with document metadata for the studio header
+        const ambiguityStoreData = {
+          ...ambResult,
+          document_name: result.document_name || file?.name || "Uploaded Contract",
+        };
+        localStorage.setItem("legallens_ambiguity_data", JSON.stringify(ambiguityStoreData));
+      } catch (ambErr) {
+        // Non-fatal: Ambiguity Studio will show empty state if this fails
+        console.warn("Ambiguity detection failed (non-fatal):", ambErr.message);
+      }
+
+      setUploadStatusText("Analysis complete!");
       setSuccess(true);
       setTimeout(() => navigate("/analysis"), 1200);
     } catch (err) {

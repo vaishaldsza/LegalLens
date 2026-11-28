@@ -499,10 +499,10 @@ export default function App() {
                     )}
                     <button
                       onClick={() => setActiveTab(item.id)}
-                      className={`sidebar-nav-btn ${isActive ? "active" : ""} ${isAmbiguityActive ? "ambiguity-item" : ""}`}
+                      className={`sidebar-nav-btn ${isActive ? "active" : ""} ${isAmbiguityActive ? "ambiguity-nav-active" : ""}`}
                     >
                       <span className="nav-icon">{item.icon}</span>
-                      <span>{t("nav_" + item.id, item.label)}</span>
+                      <span className="nav-label-text">{t("nav_" + item.id, item.label)}</span>
                     </button>
                   </React.Fragment>
                 );
