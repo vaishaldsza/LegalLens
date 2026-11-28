@@ -642,10 +642,9 @@ class EvaluationRequest(BaseModel):
 @app.post("/api/knowledge/evaluate")
 def evaluate_internalization(req: EvaluationRequest):
     """
-    Evaluation framework comparing:
-    1. Original Raw Contract Document
-    2. Conventional AI Summary
-    3. LegalLens Knowledge Understanding Platform
+    Evaluation framework:
+    Returns actual measured ML metrics, published literature baselines,
+    and contract-grounded comprehension test suite.
     """
     from backend.knowledge_engine import compute_rapid_internalization_evaluation
 
@@ -659,4 +658,51 @@ def evaluate_internalization(req: EvaluationRequest):
     except Exception as e:
         traceback.print_exc()
         raise HTTPException(status_code=500, detail=f"Evaluation failed: {str(e)}")
+
+
+class StudyTrialSubmission(BaseModel):
+    condition: str = "legallens"  # "legallens" | "conventional_summary" | "raw_document"
+    answers: Dict[str, int] = Field(default_factory=dict)
+    test_questions: List[Dict[str, Any]] = Field(default_factory=list)
+    elapsed_seconds: float = 60.0
+    nasa_tlx_input: Dict[str, float] = Field(default_factory=dict)
+    participant_id: Optional[str] = None
+
+
+@app.post("/api/knowledge/study/submit")
+def submit_study_trial(sub: StudyTrialSubmission):
+    """
+    Records an empirical user study trial with auto-graded comprehension,
+    decision quality score, exact timer, and NASA-TLX 6-factor assessment.
+    """
+    from backend.evaluation_protocol import record_study_trial
+
+    try:
+        trial = record_study_trial(
+            condition=sub.condition,
+            answers=sub.answers,
+            test_questions=sub.test_questions,
+            elapsed_seconds=sub.elapsed_seconds,
+            nasa_tlx_input=sub.nasa_tlx_input,
+            participant_id=sub.participant_id,
+        )
+        return sanitize_floats(trial)
+    except Exception as e:
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"Failed to record study trial: {str(e)}")
+
+
+@app.get("/api/knowledge/study/aggregates")
+def get_study_aggregates():
+    """
+    Retrieves empirical aggregations across all recorded user study trials.
+    """
+    from backend.evaluation_protocol import get_aggregate_study_results
+
+    try:
+        return sanitize_floats(get_aggregate_study_results())
+    except Exception as e:
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"Failed to retrieve study aggregates: {str(e)}")
+
 

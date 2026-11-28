@@ -197,3 +197,20 @@ export const fetchKnowledgeEvaluation = async ({
     }),
   });
 };
+
+/**
+ * Submits an empirical user study trial with auto-graded comprehension,
+ * decision quality score, exact timer, and NASA-TLX 6-factor assessment.
+ */
+export const submitStudyTrial = (data) =>
+  request("/api/knowledge/study/submit", {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+
+/**
+ * Retrieves empirical aggregations across all recorded user study trials.
+ */
+export const fetchStudyAggregates = () =>
+  request("/api/knowledge/study/aggregates");
+
