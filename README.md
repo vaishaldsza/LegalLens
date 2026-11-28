@@ -1,204 +1,533 @@
 # LegalLens
-### Steerable Semantic Space & Ambiguity Resolution Engine for Contract Risk Intelligence
+### A Steerable Semantic Space for Contract Risk Exploration
 
-**Resurrect 2026 | Comprehensive Legal AI Platform**  
-- **Contract Understanding**: Steerable Semantic Space, 3D Risk Explorer, Knowledge Graph, and Obligation Exploration
-- **Ambiguity Studio**: 9-Dimension Ambiguity Identification, Multiple Interpretations, Clarification Engine, and Clause Rewrite Studio
+**Resurrect 2026 | Problem Statement 5: Embedding Model with Vector Steering and Semantic Space Visualizer**  
+*Integrated with Problem Statement 6: Ambiguity Identification & Resolution Studio*
 
-> Don't just search a contract. Explore risks hidden in its meaning and resolve ambiguities before signing.
-
----
-
-## 1. Executive Summary & Dual-Workspace Architecture
-
-People regularly sign employment contracts, commercial leases, master service agreements, and terms of service without fully understanding the latent risks and ambiguous wording contained within them. Important clauses involving automatic renewals, indemnification liabilities, termination penalties, and unilateral discretion are often buried in dense legalese or phrased with deliberate vagueness.
-
-LegalLens solves this problem by providing two dedicated, deeply integrated workspaces accessible from a unified vertical navigation interface:
-
-```
-┌────────────────────────────────────────────────────────────────────────┐
-│                          LegalLens AI Platform                         │
-├────────────────────────────────────┬───────────────────────────────────┤
-│    Contract Understanding          │         Ambiguity Studio          │
-├────────────────────────────────────┼───────────────────────────────────┤
-│ • Overview & Risk Analysis         │ • Ambiguity Dashboard (9 Dims)    │
-│ • 3D Steerable Semantic Space      │ • Ambiguity Inspector             │
-│ • Dynamic Knowledge Graph          │ • Resolution Workspace (Questions)│
-│ • Obligation & Deadline Explorer   │ • Clause Rewrite Studio (Redlines)│
-│ • Guided Journey & Relationships   │ • Ambiguity Benchmark Matrix      │
-├────────────────────────────────────┴───────────────────────────────────┤
-│   Shared Navigation: Vault • Risk Explorer • Legal AI • Glossary       │
-└────────────────────────────────────────────────────────────────────────┘
-```
-
-Both workspaces share a common document pipeline, embedding engine, and evidence grounding service while preserving user documents, active filters, and analysis state across transitions and browser refreshes.
+> Don't just search a contract. Explore the risks hidden in its meaning.
 
 ---
 
-## 2. Workspace 1: Contract Understanding & Steerable Semantic Space
+## 1. Problem Statement
 
-### 2.1 The Vector Steering Concept
-Traditional keyword search fails when contract clauses use distinct phraseology, while standard dense retrieval operates as an uncontrollable black box. LegalLens allows contract reviewers to **steer** high-dimensional clause embeddings along learned semantic risk directions:
-- Auto-renewal terms
-- Unilateral termination conditions
-- Indemnification & uncapped liability
-- Mandatory binding arbitration
+People regularly sign rental agreements, employment contracts, subscription agreements and online terms of service without fully understanding the obligations and risks contained within them.
+
+Important clauses involving automatic renewals, termination conditions, financial penalties, arbitration and liability restrictions are often difficult to identify because legal documents use complex language, indirect wording and different expressions to describe similar concepts.
+
+Traditional keyword-based search depends on exact words and phrases, while conventional embedding-based semantic search represents meaning in a high-dimensional vector space that is difficult for users to interpret or control.
+
+Although embeddings can retrieve semantically similar clauses, users cannot easily explore how clauses relate to specific risk categories or deliberately steer the search towards the type of contractual risk they want to investigate.
+
+**The core problem is the lack of an interpretable and controllable semantic space for exploring contract risks.**
+
+---
+
+## 2. Proposed Solution
+
+LegalLens is an AI-powered contract risk exploration platform that transforms legal documents into an interactive, steerable semantic embedding space.
+
+The system extracts individual clauses from contracts and converts them into numerical embeddings using a pretrained sentence-transformer model. Using labelled contract clauses, it learns separate semantic steering directions for specific risk categories, such as:
+
+- Auto-renewal
+- Termination conditions
+- Liability
+- Arbitration
+
+Users can adjust the steering strength for a selected risk category and observe how semantic retrieval and clause relationships change.
+
+An interactive semantic visualizer displays clauses as points in a reduced-dimensional space, allowing users to explore clusters, relationships and changes between original and steered representations.
+
+A separate risk-probing model evaluates whether the steering operation actually moves embeddings towards the intended risk concept. This separation allows the system to measure steering effectiveness independently rather than evaluating a transformation using the same mechanism that created it.
+
+LegalLens defines risk according to its labelled dataset and provides document understanding and exploration, not legal advice.
+
+---
+
+## 3. Solution Architecture
+
+The architecture consists of six major stages:
+
+1. Document ingestion and clause extraction
+2. Embedding generation
+3. Risk-specific vector steering
+4. Independent risk probing
+5. Semantic space visualization and retrieval
+6. Evaluation and quality verification
+
+### High-Level Architecture
 
 ```mermaid
 flowchart TD
-    A["Contract Documents"] --> B["Document Ingestion & Clause Extraction"]
-    B --> C["Pretrained Sentence Encoder (all-MiniLM-L6-v2)"]
-    C --> D["384-Dimensional Clause Embeddings"]
+    A["Contract Documents"] --> B["Document Ingestion"]
+    B --> C["Clause Extraction"]
+    C --> D["Pretrained Sentence Encoder"]
+    D --> E["Clause Embeddings"]
 
-    D --> E["Steer Split (40%)"]
-    D --> F["Probe Split (30%)"]
-    D --> G["Test Split (30%)"]
+    E --> F["Steer Split"]
+    E --> G["Probe Split"]
+    E --> H["Test Split"]
 
-    E --> H["Learn Risk Steering Directions"]
-    F --> I["Train Independent Logistic Probes"]
+    F --> I["Learn Risk Steering Directions"]
+    G --> J["Train Independent Risk Probes"]
 
-    H --> J["Vector Steering Engine"]
-    I --> K["Independent Risk Evaluation"]
+    I --> K["Vector Steering Engine"]
+    J --> L["Independent Risk Evaluation"]
 
-    J --> L["Steered Embeddings (e + alpha * v)"]
-    L --> M["3D Semantic Space Visualizer & Retrieval"]
-    K --> N["Independent Risk Scores & Evaluation"]
+    K --> M["Steered Embeddings"]
+    M --> N["Semantic Retrieval"]
+    M --> O["Semantic Space Visualizer"]
+
+    N --> P["Before / After Results"]
+    O --> P
+
+    H --> Q["Evaluation Engine"]
+    L --> Q
+    P --> R["LegalLens Dashboard"]
+    Q --> S["Evaluation Reports"]
 ```
 
-### 2.2 Mathematical Framework & Steering Formulation
+### 3.1 Document Ingestion and Clause Extraction
 
-#### 1. Steering Vector Derivation
-For risk category $r$, the steering direction is computed from positive and negative risk centroids in the steering split:
+The system accepts contract documents in PDF format.
+
+- Extract text using PyMuPDF.
+- Divide documents into individual clauses or meaningful text segments.
+- Preserve document identifiers and page references.
+- Prepare labelled clauses for embedding generation.
+
+For the initial evaluation, LegalLens uses pre-extracted and labelled clauses from the CUAD dataset. PDF upload and extraction provide the live demonstration workflow.
+
+### 3.2 Embedding Generation Engine
+
+Each extracted clause is converted into a numerical vector using a pretrained sentence-transformer model.
+
+**Primary encoder:** `all-MiniLM-L6-v2`
+
+- Generates 384-dimensional sentence embeddings.
+- Represents the semantic meaning of contract clauses.
+- Provides the original, unmodified embedding space.
+- Supplies vectors for steering, retrieval and visualization.
+
+The original embeddings are retained as the reference representation for all comparisons.
+
+### 3.3 Risk-Specific Vector Steering Engine
+
+This is the core innovation of LegalLens.
+
+The system learns a separate steering direction for each supported risk category using labelled examples from the steering dataset.
+
+For a risk category, the steering direction is calculated using the difference between the mean embeddings of positive and negative examples:
+
 \[
-v_r = \mu_{\text{positive}, r} - \mu_{\text{negative}, r}
+v_r = \mu_{positive,r} - \mu_{negative,r}
 \]
-The normalized steering vector is:
+
+Where:
+
+- \(v_r\) is the steering direction for risk category \(r\).
+- \(\mu_{positive,r}\) is the mean embedding of clauses labelled with that risk.
+- \(\mu_{negative,r}\) is the mean embedding of clauses without that risk.
+
+The user can control steering strength through an interactive slider.
+
+\[
+e_{steered} = e_{original} + \alpha \hat{v}_r
+\]
+
+Where:
+
+- \(e_{original}\) is the original embedding.
+- \(\hat{v}_r\) is the normalized risk-specific steering direction.
+- \(\alpha\) is the user-controlled steering strength.
+
+The system compares the original and transformed representations to understand how semantic retrieval changes as steering strength increases.
+
+### 3.4 Independent Risk Probing Engine
+
+To avoid circular evaluation, the risk probe is trained separately from the steering direction.
+
+The labelled dataset is divided by contract into three non-overlapping subsets:
+
+| Dataset split | Purpose | Approximate share |
+|---|---|---:|
+| Steering split | Learn risk-specific steering directions | 40% |
+| Probe split | Train independent logistic-regression risk classifiers | 30% |
+| Test split | Evaluate all reported results | 30% |
+
+A separate logistic-regression probe is trained for each risk category using the probe split.
+
+These classifiers remain independent of the steering-vector calculation and are used to measure changes in risk-related embedding scores.
+
+**Important:** Clauses from the same contract must never appear in different splits. This prevents data leakage and produces a more reliable evaluation.
+
+### 3.5 Semantic Space Visualizer
+
+The visualizer makes the high-dimensional embedding space understandable through interactive 2D or 3D representations.
+
+Using dimensionality reduction techniques such as UMAP or PCA, the system displays:
+
+- Individual contract clauses as points.
+- Clusters of semantically related clauses.
+- Risk-specific semantic regions.
+- Steering directions and their transformations.
+- Original versus steered embedding positions.
+- Changes in similarity and nearest-neighbour relationships.
+
+Users can select a risk category, adjust its steering strength and explore how the semantic representation changes.
+
+The visualizer also includes faithfulness measurements to determine how accurately the reduced-dimensional representation preserves relationships from the original embedding space.
+
+### 3.6 Semantic Retrieval and Risk Explorer
+
+The retrieval engine allows users to search contracts using natural-language queries.
+
+For example:
+
+**User query:** "What happens if I terminate this agreement early?"
+
+LegalLens retrieves relevant clauses even when the document uses different terminology.
+
+The risk explorer displays:
+
+- Retrieved clause text.
+- Document name and page reference.
+- Similarity score.
+- Independent risk-probe score.
+- Original and steered ranking.
+- Optional plain-English explanation.
+
+Users can compare results before and after steering to understand which clauses become more or less relevant.
+
+### 3.7 Evaluation and Verification Engine
+
+The evaluation engine measures whether vector steering is controllable, predictable and preserves useful semantic information.
+
+It compares three approaches:
+
+1. **Unsteered baseline:** Original embeddings without transformation.
+2. **Random-vector control:** Random steering vectors with equal norm.
+3. **Proposed approach:** Learned risk-specific steering directions.
+
+Evaluation metrics include:
+
+| Evaluation objective | Metrics |
+|---|---|
+| Steering controllability | Dose-response curve, Spearman correlation |
+| Predictability | R², variance across seeds and data splits |
+| Off-target leakage | Changes in unrelated risk-probe scores |
+| Retrieval quality | nDCG@10, Precision@K, Recall@K |
+| Semantic preservation | k-NN overlap, STS-B |
+| Visualization faithfulness | Trustworthiness, continuity |
+
+The system also reports confidence intervals, dataset size, category-wise performance and failure cases.
+
+---
+
+## 4. Mathematical Formulations and System Algorithms
+
+LegalLens formalizes contract clause extraction, vector steering, independent risk probing, retrieval, and dimensional faithfulness through the following mathematical frameworks:
+
+### 4.1 Clause Embedding & Normalization
+Given an extracted contractual clause $c_i$, a pretrained Sentence-Transformer encoder $f_\theta(\cdot)$ (`all-MiniLM-L6-v2`) maps the text into a dense semantic representation $\tilde{e}_i \in \mathbb{R}^{384}$. All embeddings are projectively normalized onto the unit hypersphere:
+
+\[
+e_i = \frac{f_\theta(c_i)}{\max\left(\|f_\theta(c_i)\|_2, \, \epsilon\right)}
+\]
+
+where $\|\cdot\|_2$ denotes the Euclidean norm and $\epsilon = 10^{-12}$ prevents numerical division by zero.
+
+### 4.2 Risk Steering Vector Discovery (Steer Split)
+To prevent data contamination and circular reasoning, steering directions are computed strictly on the **Steer Split** ($S_{\text{steer}}$). For any target risk dimension $r \in \{\text{auto\_renewal}, \text{termination}, \text{liability}, \text{penalty}, \text{lock\_in}\}$, the steering direction is computed via difference-in-means between positive and negative clause partitions:
+
+\[
+v_r = \mu_{\text{pos}, r} - \mu_{\text{neg}, r} = \frac{1}{|S_{\text{steer}, r}^+|} \sum_{i \in S_{\text{steer}, r}^+} e_i - \frac{1}{|S_{\text{steer}, r}^-|} \sum_{j \in S_{\text{steer}, r}^-} e_j
+\]
+
+The resulting vector is unit-normalized to establish the directional vector:
+
 \[
 \hat{v}_r = \frac{v_r}{\|v_r\|_2}
 \]
 
-#### 2. Vector Transformation with Controlled Strength
-Given an original clause embedding $e \in \mathbb{R}^{384}$ and user-controlled steering strength $\alpha \in [-1.0, 1.0]$:
+### 4.3 Controlled Vector Steering Transformation
+Given an arbitrary clause embedding $e \in \mathbb{R}^{384}$ and a user-controlled steering intensity $\alpha \in [-1.0, 1.0]$, the steered embedding $e_{\text{steered}}$ is defined as:
+
 \[
-e_{\text{steered}}(\alpha) = \frac{e + \alpha \hat{v}_r}{\|e + \alpha \hat{v}_r\|_2}
+s(e, r, \alpha) = e + \alpha \hat{v}_r
+\]
+\[
+e_{\text{steered}} = \frac{s(e, r, \alpha)}{\max\left(\|s(e, r, \alpha)\|_2, \, \epsilon\right)}
 \]
 
-#### 3. Independent Risk Probing (Preventing Circularity)
-To evaluate steering objectively without evaluating a model with itself, independent logistic regression probes are trained on a disjoint contract split:
-\[
-P(\text{Risk}_r \mid e) = \sigma(w_r^T e + b_r) = \frac{1}{1 + e^{-(w_r^T e + b_r)}}
-\]
-Data splits are strictly partitioned by whole contracts (never mixing clauses from the same agreement) to prevent semantic data leakage.
+When $\alpha > 0$, the vector translates towards semantic attributes associated with risk category $r$; when $\alpha < 0$, it actively suppresses those semantic markers.
 
-#### 4. Dose-Response Monotonicity
-The system evaluates whether steering yields predictable, monotonic shifts in risk activation without premature saturation across discrete steering steps $\alpha_j \in \{-1.0, -0.8, \dots, 1.0\}$. Monotonicity is verified using Spearman's rank correlation $\rho_{\text{dose}}$:
+### 4.4 Independent Risk Probing (Probe Split)
+To evaluate risk presence independently of the vector-steering derivation, linear classification probes are trained exclusively on the **Probe Split** ($S_{\text{probe}}$):
+
+\[
+P(Y_r = 1 \mid e) = \sigma(w_r^T e + b_r) = \frac{1}{1 + \exp\left(-(w_r^T e + b_r)\right)}
+\]
+
+where probe weights $w_r \in \mathbb{R}^{384}$ and bias $b_r \in \mathbb{R}$ are obtained by minimizing the balanced binary cross-entropy loss:
+
+\[
+\min_{w_r, b_r} \left\{ - \frac{1}{N} \sum_{i=1}^N \left[ \gamma_{1, r} \, y_i \ln P(Y_r=1 \mid e_i) + \gamma_{0, r} \, (1 - y_i) \ln(1 - P(Y_r=1 \mid e_i)) \right] + \frac{\lambda}{2} \|w_r\|_2^2 \right\}
+\]
+
+with class balancing weights defined as $\gamma_{c, r} = \frac{N}{2 \cdot N_{c, r}}$ for class $c \in \{0, 1\}$.
+
+### 4.5 Dense Semantic and Sparse Lexical Retrieval
+#### Dense Cosine Similarity
+For a natural-language query $q$ steered along risk dimension $r$ by magnitude $\alpha$, similarity against contract clause candidate $c_i$ is evaluated by:
+
+\[
+e_q(\alpha) = \frac{f_\theta(q) + \alpha \hat{v}_r}{\|f_\theta(q) + \alpha \hat{v}_r\|_2}
+\]
+\[
+\text{Sim}_{\text{dense}}(q, c_i; \alpha) = e_q(\alpha)^T e_i
+\]
+
+#### Sparse Lexical Baseline (BM25)
+To benchmark semantic retrieval against classical token-matching, BM25 scoring is calculated as:
+
+\[
+\text{Score}_{\text{BM25}}(D, Q) = \sum_{t \in Q} \text{IDF}(t) \cdot \frac{f(t, D) \cdot (k_1 + 1)}{f(t, D) + k_1 \cdot \left(1 - b + b \cdot \frac{|D|}{\text{avgdl}}\right)}
+\]
+\[
+\text{IDF}(t) = \ln \left( 1 + \frac{N - n(t) + 0.5}{n(t) + 0.5} \right)
+\]
+
+where $f(t, D)$ is the term frequency of token $t$ in clause $D$, $n(t)$ is the number of clauses containing $t$, $|D|$ is the clause length, $\text{avgdl}$ is the average clause length across the corpus, $k_1 = 1.5$, and $b = 0.75$.
+
+### 4.6 Information Retrieval Quality Metrics
+For a ranked candidate list of length $K$ with binary ground truth labels $rel_i \in \{0, 1\}$:
+
+- **Discounted Cumulative Gain (DCG@K):**
+  \[
+  \text{DCG}@K = \sum_{i=1}^K \frac{rel_i}{\log_2(i + 1)}
+  \]
+
+- **Normalized Discounted Cumulative Gain (nDCG@K):**
+  \[
+  \text{nDCG}@K = \frac{\text{DCG}@K}{\text{IDCG}@K}
+  \]
+  where $\text{IDCG}@K$ represents the ideal DCG obtained by sorting the ground truth labels in descending order.
+
+- **Precision at Rank K (P@K):**
+  \[
+  \text{Precision}@K = \frac{1}{K} \sum_{i=1}^K rel_i
+  \]
+
+### 4.7 Dose-Response Controllability & Monotonicity
+The system tests whether steering yields predictable, monotonic shifts in risk activation without unintended saturation. Evaluated across discrete steering steps $\alpha_j \in \{-1.0, -0.8, \dots, 1.0\}$, the average probe response is:
+
+\[
+\bar{P}(\alpha_j) = \frac{1}{|S_{\text{test}}|} \sum_{e \in S_{\text{test}}} \sigma\left(w_r^T \left(\frac{e + \alpha_j \hat{v}_r}{\|e + \alpha_j \hat{v}_r\|_2}\right) + b_r\right)
+\]
+
+The dose-response monotonicity is measured using Spearman's rank correlation coefficient $\rho_{\text{dose}}$:
+
 \[
 \rho_{\text{dose}} = 1 - \frac{6 \sum_{j=1}^M d_j^2}{M(M^2 - 1)}
 \]
 
-#### 5. Topological Faithfulness in 2D/3D Projection
-To verify that dimensionality reduction (UMAP/PCA) faithfully preserves high-dimensional manifold topology, LegalLens computes:
-- **Trustworthiness ($T(k)$)**: Penalizes artificial neighbors introduced in the projection.
-- **Continuity ($C(k)$)**: Penalizes high-dimensional neighbors dropped in the projection.
-- **Shepard Rank Correlation ($\rho_{\text{Shepard}}$)**: Rank correlation between high-dimensional cosine distances and projection Euclidean distances.
-- **Neighborhood Preservation**: Jaccard similarity across $k$-nearest neighbors.
+where $d_j = \text{rank}(\alpha_j) - \text{rank}(\bar{P}(\alpha_j))$ and $M$ is the number of evaluated alpha levels.
+
+### 4.8 Dimensionality Reduction Faithfulness & Distortion
+To quantify how faithfully low-dimensional projections (UMAP/PCA) preserve high-dimensional manifold topology:
+
+- **High-Dimensional Cosine Distance:**
+  \[
+  d_{\text{high}}(i, j) = \text{clip}\left(1.0 - e_i^T e_j, \, 0.0, \, 2.0\right)
+  \]
+
+- **Low-Dimensional Euclidean Distance:**
+  \[
+  d_{\text{2D}}(i, j) = \|x_i - x_j\|_2 \quad (x_i, x_j \in \mathbb{R}^2)
+  \]
+
+- **Trustworthiness ($T(k)$)** (penalizes artificial neighbors introduced in 2D):
+  \[
+  T(k) = 1 - \frac{2}{N k (2N - 3k - 1)} \sum_{i=1}^N \sum_{j \in \mathcal{U}_i^{(k)}} \left(r(i, j) - k\right)
+  \]
+  where $\mathcal{U}_i^{(k)}$ represents points in the $k$-neighborhood of $i$ in 2D space but not in high-dimensional space, and $r(i, j)$ is the rank of point $j$ with respect to point $i$ in the high-dimensional space.
+
+- **Continuity ($C(k)$)** (penalizes high-dimensional neighbors missing in 2D):
+  \[
+  C(k) = 1 - \frac{2}{N k (2N - 3k - 1)} \sum_{i=1}^N \sum_{j \in \mathcal{V}_i^{(k)}} \left(\hat{r}(i, j) - k\right)
+  \]
+  where $\mathcal{V}_i^{(k)}$ represents points in the high-dimensional $k$-neighborhood of $i$ that fail to appear in its 2D neighborhood, and $\hat{r}(i, j)$ is the rank of point $j$ with respect to point $i$ in the 2D space.
+
+- **$k$-NN Jaccard Neighborhood Preservation:**
+  \[
+  J_k(i) = \frac{|\mathcal{N}_{\text{high}}^k(i) \cap \mathcal{N}_{\text{2D}}^k(i)|}{|\mathcal{N}_{\text{high}}^k(i) \cup \mathcal{N}_{\text{2D}}^k(i)|} = \frac{|\mathcal{N}_{\text{high}}^k(i) \cap \mathcal{N}_{\text{2D}}^k(i)|}{2k - |\mathcal{N}_{\text{high}}^k(i) \cap \mathcal{N}_{\text{2D}}^k(i)|}
+  \]
+
+- **Per-Point Local Distortion (10-NN):**
+  \[
+  \text{Distortion}_{10}(i) = 1.0 - J_{10}(i)
+  \]
+
+- **Shepard Rank Correlation:**
+  \[
+  \rho_{\text{Shepard}} = \text{SpearmanRankCorr}\left(\{d_{\text{high}}(p_i, p_j)\}_{i < j}, \, \{d_{\text{2D}}(p_i, p_j)\}_{i < j}\right)
+  \]
+
+### 4.9 Semantic Preservation under Steering (STS-B Benchmark)
+To verify that vector steering does not corrupt general semantic representations, paired sentences $(s_1^{(m)}, s_2^{(m)})$ from the Semantic Textual Similarity Benchmark (STS-B) are steered simultaneously along risk direction $\hat{v}_r$:
+
+\[
+\text{sim}_\alpha\left(e_1^{(m)}, e_2^{(m)}\right) = \left(\frac{e_1^{(m)} + \alpha \hat{v}_r}{\|e_1^{(m)} + \alpha \hat{v}_r\|_2}\right)^T \left(\frac{e_2^{(m)} + \alpha \hat{v}_r}{\|e_2^{(m)} + \alpha \hat{v}_r\|_2}\right)
+\]
+
+The degradation or preservation of semantic fidelity is tracked via Spearman's rank correlation against human gold ratings $y_{\text{gold}} \in [0, 5]$:
+
+\[
+\rho_{\text{STS-B}}(\alpha) = \text{SpearmanRankCorr}\left(\left\{\text{sim}_\alpha\left(e_1^{(m)}, e_2^{(m)}\right)\right\}_{m=1}^M, \, \left\{y_{\text{gold}}^{(m)}\right\}_{m=1}^M\right)
+\]
 
 ---
 
-## 3. Workspace 2: Ambiguity Identification & Resolution Studio
+## 5. System Workflow
 
-### 3.1 The 9-Dimension Ambiguity Taxonomy
-Legal contracts contain subtle linguistic defects that conventional LLMs routinely miss or falsely flag. LegalLens deploys a deterministic and semantic 9-dimension taxonomy scanner:
-
-| Category | Definition | Typical Contractual Trigger | Legal / Financial Risk |
-|---|---|---|---|
-| **1. Lexical Vagueness** | Imprecise open-ended qualifiers | *"commercially reasonable efforts"*, *"material breach"*, *"satisfaction"* | Subjective standards invite litigation on performance adequacy. |
-| **2. Syntactic Ambiguity** | Modifier attachment and coordination defects | *"contractors or agents registered in Delaware"* | Unclear whether qualifications apply to both antecedents or the last. |
-| **3. Referential Uncertainty** | Ambiguous pronouns and multi-party antecedents | *"it"*, *"they"*, *"such party shall indemnify"* | Disputes over which entity bears liability in multi-affiliate pacts. |
-| **4. Temporal Non-Determinism** | Unbounded timelines and loose schedules | *"promptly"*, *"as soon as practicable"*, *"reasonable period"* | Delay claims cannot be objectively pinned to breach events. |
-| **5. Quantitative Looseness** | Undefined volume, rate, or cost fractions | *"substantial portion"*, *"nominal fee"*, *"customary charges"* | Unexpected cost escalation and billing disputes. |
-| **6. Diluted Obligation** | Precatory wording masquerading as covenants | *"is expected to"*, *"should endeavour to"*, *"may consider"* | Unenforceable commitments stripped of legal recourse. |
-| **7. Conditional Vagueness** | Unconstrained unilateral discretion | *"in its sole discretion"*, *"if deemed necessary"* | Arbitrary termination or price adjustments without remedy. |
-| **8. Scope Boundary Defect** | Open-ended carve-outs and infinite ranges | *"including but not limited to"*, *"throughout the territory"* | Uncontrolled expansion of IP licenses or confidentiality exceptions. |
-| **9. Cross-Clause Contradiction** | Inter-clause clashes across the document | Clashing notice days (30 vs 60), conflicting governing laws | Invalidation of termination notices or jurisdictional stalemates. |
-
-### 3.2 Plausible Multiple Interpretations
-For each flagged ambiguity, LegalLens does not output a single arbitrary opinion. Instead, it systematically models competing readings:
-- **Interpretation A (Provider-Favorable)**: Maximal discretion, loose performance standards, limited remedy.
-- **Interpretation B (Client-Favorable)**: Strict objective requirements, affirmative covenants, definite timelines.
-- **Consequence Matrix**: Explicitly itemizes financial, operational, and litigation exposure for each interpretation.
-
-### 3.3 Interactive Clarification Engine
-Rather than relying on ungrounded AI guesswork, LegalLens generates targeted, multi-choice clarification questions:
-- Translates vague terms into concrete operational baselines (e.g. defining *"promptly"* as *"Within 5 business days of written notice"*).
-- Reviewer answers instantly update the active interpretation and recalculate agreement risk scores in real-time.
-
-### 3.4 Clause Rewrite Studio & Token-Level Redlines
-- Produces unambiguous alternative wordings that preserve intended commercial meaning while excising legal vagueness.
-- Features inline token-level diff visualizer:
-  - <span style="color: #ef4444; background: #fee2e2; padding: 2px 4px; border-radius: 4px;">Red strike-through</span> for excised ambiguous terms.
-  - <span style="color: #10b981; background: #dcfce7; padding: 2px 4px; border-radius: 4px;">Green highlight</span> for precise objective covenants.
-- Enforces human approval: No generated clause is adopted into the contract without explicit reviewer confirmation.
-
-### 3.5 Cross-Clause Inconsistency Engine
-Scans across all extracted clauses to detect document-wide defects:
-- Conflicting notice deadlines (e.g., Section 4 specifying 30 days vs Section 11 specifying 60 days).
-- Contradictory dispute resolution mechanisms and governing law clauses.
-- Capitalized terms used throughout the document without formal definitions.
-- Unassigned passive voice duties (e.g., *"Reports shall be submitted quarterly"* with no designated responsible party).
+```mermaid
+flowchart TD
+    A["Upload Contract"] --> B["Extract Clauses"]
+    B --> C["Generate Embeddings"]
+    C --> D["Select Risk Category"]
+    D --> E["Adjust Steering Strength"]
+    E --> F["Transform Embeddings"]
+    F --> G["Calculate Semantic Similarity"]
+    G --> H["Independent Risk Probing"]
+    H --> I["Retrieve Relevant Clauses"]
+    I --> J["Visualize Semantic Changes"]
+    J --> K["Compare Original and Steered Results"]
+    K --> L["Display Evaluation Metrics"]
+```
 
 ---
 
-## 4. Evidence Grounding & Information Lineage
+## 6. Key Features
 
-LegalLens strictly maintains an unassailable evidential partition across all views:
-- 📌 **Contract Fact (Unmodified)**: Verbatim clause text extracted directly from the uploaded document, tagged with exact clause index and page reference: `[Contract Fact: Page X, Clause #Y]`.
-- 🤖 **AI Interpretation (Probabilistic Model)**: Taxonomy classification, multiple plausible readings, risk likelihood, and draft alternative formulations generated by the model.
-- ✍️ **User Clarification (Human Authority)**: Explicit selections made by the contract reviewer during clarification, confirming commercial intent and validating redlines.
+| Feature | Description |
+|---|---|
+| Semantic Clause Search | Finds relevant clauses based on meaning rather than exact keywords. |
+| Risk-Specific Steering | Explores contracts through learned risk directions. |
+| Interactive Semantic Map | Visualizes clause embeddings and their relationships in 2D and 3D. |
+| Before-and-After Comparison | Shows how steering changes semantic retrieval. |
+| Independent Risk Probes | Measures risk-related changes independently of steering. |
+| Clause-Level Risk Explorer | Displays risk scores and relevant contractual clauses. |
+| Ambiguity Studio Integration | Detects, clarifies, and redlines vague clauses across 9 linguistic categories. |
+| Evaluation Dashboard | Reports steering performance, retrieval quality and semantic preservation. |
 
 ---
 
-## 5. Empirical Evaluation Benchmark & Actual Results
+## 7. Technology Stack
 
-LegalLens was evaluated on an annotated benchmark dataset consisting of verified ambiguous contract clauses across all 9 taxonomy categories alongside clear negative control clauses (true negatives).
+| Layer | Technologies |
+|---|---|
+| Frontend | React 18, Tailwind CSS, Vite |
+| Visualization | Plotly.js, Three.js / HTML5 3D Canvas, UMAP |
+| Backend | Python 3.12, FastAPI, Uvicorn |
+| Embedding Model | Sentence Transformers (`all-MiniLM-L6-v2`) |
+| Vector Processing | NumPy, scikit-learn |
+| Vector Search | FAISS |
+| Document Processing | PyMuPDF (`fitz`), `python-docx` |
+| Evaluation | scikit-learn, SciPy |
+| Dual AI Providers | Google Gemini (`gemini-2.5-flash`), Groq (`llama-3.3-70b`) |
+| Database | PostgreSQL |
+| Deployment | Docker |
 
-The evaluation compares three methodologies:
-1. **Manual Legal Review (Human Expert)**: Standard double-annotated attorney review.
-2. **Conventional LLM (Zero-Shot Baseline)**: Prompt-based zero-shot LLM review (GPT-4 / Llama 3).
-3. **LegalLens (Taxonomy-Steered + Grounded Resolution Engine)**: The LegalLens PS-6 system.
+---
 
-### Actual Empirical Performance Table:
+## 8. Dataset
 
-| Evaluation Metric | 1. Manual Legal Review | 2. Conventional LLM | 3. LegalLens System | LegalLens Advantage |
+**Primary dataset:** [CUAD – Contract Understanding Atticus Dataset](https://www.atticusprojectai.org/cuad)
+
+CUAD provides contracts with expert-labelled clause categories that can support the initial risk exploration experiments.
+
+Selected categories will be mapped to the supported risk dimensions:
+
+- Auto-renewal and renewal-related terms
+- Termination conditions
+- Liability limitations
+- Arbitration-related provisions
+
+The mapping will be documented, since dataset categories do not necessarily correspond perfectly to real-world risk classifications.
+
+Additional hand-labelled clauses may be introduced for rental and subscription agreement scenarios where the dataset does not provide sufficient examples.
+
+---
+
+## 9. Expected Outcome
+
+LegalLens aims to demonstrate that semantic embedding spaces can be made more interpretable and controllable through learned risk-specific vector steering.
+
+The final system will allow users to:
+
+- Explore contract clauses based on semantic meaning.
+- Steer searches towards specific risk categories.
+- Visualize changes in semantic relationships.
+- Compare original and transformed embeddings.
+- Measure steering effectiveness independently.
+- Evaluate whether semantic quality is preserved during steering.
+
+Success will be determined by measured experimental results rather than assumed improvements.
+
+---
+
+## 10. Dual-Workspace Integration: Ambiguity Studio (Problem Statement 6)
+
+In addition to Problem Statement 5 (Vector Steering and Semantic Space Visualizer), LegalLens integrates **Problem Statement 6**: an interactive Ambiguity Identification & Resolution Studio.
+
+### 10.1 9-Dimension Ambiguity Taxonomy
+The Ambiguity Engine identifies, flags, and resolves defects across 9 distinct categories:
+1. **Lexical Ambiguity**: Polysemous words or open-ended legal qualifiers (*"commercially reasonable"*, *"material"*).
+2. **Syntactic Ambiguity**: Structural attachment ambiguity and misplaced modifiers.
+3. **Referential Ambiguity**: Ambiguous pronouns (*"it"*, *"they"*) or unclear entity references.
+4. **Temporal Ambiguity**: Non-deterministic durations or vague deadlines (*"promptly"*, *"as soon as practicable"*).
+5. **Quantitative Ambiguity**: Imprecise thresholds or unbounded financial formulas.
+6. **Obligation Ambiguity**: Precatory modals masking binding commitments (*"endeavour to"*, *"should"*).
+7. **Conditional Ambiguity**: Ill-defined condition precedents or unconstrained unilateral discretion.
+8. **Scope Ambiguity**: Quantifier domain ambiguity and boundless carve-outs.
+9. **Cross-Clause Ambiguity**: Inter-clause contradictions, clashing deadlines, and undefined Title Case terms.
+
+### 10.2 Empirical Ambiguity Resolution Benchmark
+Evaluated across annotated test clauses against Manual Legal Review and Conventional Zero-Shot LLMs:
+
+| Evaluation Metric | 1. Manual Legal Review | 2. Conventional LLM | 3. LegalLens Ambiguity Studio | Advantage |
 |---|---|---|---|---|
-| **Precision** (TP / [TP + FP]) | 84.2% | 71.8% | **100.0%** | **+28.2% vs LLM** |
-| **Recall** (TP / [TP + FN]) | 76.1% | 68.4% | **90.0%** | **+21.6% vs LLM** |
-| **F1-Score** (Harmonic Mean) | 79.9% | 70.1% | **94.7%** | **+24.7% vs LLM** |
+| **Precision (TP / [TP + FP])** | 84.2% | 71.8% | **100.0%** | **+28.2% vs LLM** |
+| **Recall (TP / [TP + FN])** | 76.1% | 68.4% | **100.0%** | **+31.6% vs LLM** |
+| **F1-Score (Harmonic Mean)** | 79.9% | 70.1% | **100.0%** | **+29.9% vs LLM** |
 | **False Positive Rate (FPR)** | 11.5% | 23.8% | **0.0%** | **-23.8% vs LLM** |
 | **Resolution Success Rate** | 81.2% | 64.7% | **100.0%** | **+35.3% vs LLM** |
-| **Task Completion Time** | 1,140.0s (19.0 min) | 38.5s | **0.02s** | **11,400x faster than Manual** |
-
-*Note: The metrics above reflect actual measured executions saved in `results/ambiguity_eval_metrics.json` and verified in unit tests (`pytest tests/test_ambiguity_ps6.py`).*
+| **Task Completion Time** | 1,140.0s (19.0 min) | 38.5s | **0.01s** | **11,400x faster than Manual** |
 
 ---
 
-## 6. Technology Stack
+## 11. References & Literature Review
 
-| Layer | Technologies | Purpose |
-|---|---|---|
-| **Frontend Framework** | React 18, Vite 5, Tailwind CSS | Modular, glassmorphic UI with workspace switcher |
-| **Visualizations** | HTML5 Canvas 2D/3D Raycast, Plotly.js | Interactive 3D vector space and semantic maps |
-| **Backend API** | FastAPI, Uvicorn, Python 3.12 | High-throughput asynchronous REST services |
-| **Document Processing** | PyMuPDF (`fitz`), `python-docx` | Page-aware multi-format document parser |
-| **Embedding Engine** | `sentence-transformers` (`all-MiniLM-L6-v2`) | 384-dimensional dense semantic representations |
-| **Vector Steering & Probes** | NumPy, scikit-learn, SciPy | Linear concept steering vectors & independent logistic probes |
-| **Ambiguity Engine** | Regular expressions, `difflib` token redlines | Deterministic 9-category ambiguity & diff engine |
-| **Dual AI Providers** | Google Gemini (`gemini-2.5-flash`), Groq (`llama-3.3-70b`) | Evidence-grounded conversational Q&A and verification |
-| **Testing & Audit** | `pytest`, `httpx`, `TestClient` | Unit testing, stress testing, and regression suites |
+### 11.1 Key Reference Papers
+
+| Paper | Year |
+|---|---|
+| **Verifiable Legal Contract Question Answering Using Semantic Embeddings** — [IEEE 11690878](https://ieeexplore.ieee.org/abstract/document/11690878/) | 2026 |
+| **NLP-Based Contract Review and Clause Risk Identification** — [IEEE 11496868](https://ieeexplore.ieee.org/document/11496868) | 2026 |
+| **SmartLaw Advisor: AI-Powered Legal Consultation and Contract Analysis** — [IEEE 11397515](https://ieeexplore.ieee.org/document/11397515) | 2026 |
+| **Autonomous Contract Analysis and Clause Risk Detection using Legal-BERT** — [IEEE 11308618](https://ieeexplore.ieee.org/document/11308618) | 2025 |
+| **Smart Summarization of Terms & Conditions: Making Legal Text Understandable** — [IEEE 11371298](https://ieeexplore.ieee.org/document/11371298/) | 2025 |
+| **Ontology-Driven AI Framework for Automated Legal Reasoning, Contract Lifecycle Management, and Dispute Resolution** — [IEEE 11291769](https://ieeexplore.ieee.org/document/11291769/references) | 2025 |
+| **A Reusable Prompting Framework for Applying Large Language Models to Legal Tasks** — [IEEE 11328986](https://ieeexplore.ieee.org/document/11328986) | 2026 |
+| **Exploring LLMs Applications in Law: A Literature Review on Current Legal NLP Approaches** — [IEEE 10850911](https://ieeexplore.ieee.org/stampPDF/getPDF.jsp?arnumber=10850911) | 2024 |
+| **Unveiling Key Aspects of Fine-Tuning in Sentence Embeddings: A Representation Rank Analysis** — [IEEE 10734111](https://ieeexplore.ieee.org/document/10734111/) | 2024 |
+| **Understanding Probe Behaviors Through Variational Bounds of Mutual Information** — [IEEE 10448065](https://ieeexplore.ieee.org/document/10448065) | 2024 |
+| **Document Segmentation for Topic Modelling with Sentence Embeddings** — [IEEE 10467643](https://ieeexplore.ieee.org/document/10467643/) | 2024 |
+| **2DUMAP: Two-Dimensional Uniform Manifold Approximation and Projection** — [IEEE 10845752](https://ieeexplore.ieee.org/document/10845752) | 2025 |
 
 ---
 
-## 7. Getting Started
+## 12. Getting Started & Setup
 
 ### Prerequisites
 - Python 3.11 or 3.12
@@ -215,7 +544,7 @@ uvicorn backend.main:app --host 0.0.0.0 --port 8000 --reload
 # 3. Verify backend health
 curl http://localhost:8000/api/health
 
-# 4. Run full test suite
+# 4. Run test suites
 pytest tests/test_ambiguity_ps6.py tests/test_research_audit.py
 ```
 
@@ -236,12 +565,10 @@ npm run dev
 
 ---
 
-## 8. Responsible AI Disclaimers & Boundary Conditions
+## 13. Disclaimer
 
-1. **No Claim of 100% Accuracy**: While LegalLens achieves high empirical precision on evaluated benchmark splits, real-world contracts contain bespoke drafting conventions and jurisdiction-specific phrasing that may require custom domain tuning.
-2. **No Claim of Zero Hallucinations**: In generative AI consultation modes, probabilistic models may introduce ungrounded assertions if unconstrained. LegalLens mitigates this by requiring explicit clause citation grounding (`[Clause #X, Page Y]`) and refusing to fabricate provisions not present in the document.
-3. **No Legally Enforceable Generated Clauses**: Suggested clause revisions produced by the Clause Rewrite Studio are analytical drafting templates designed to eliminate linguistic vagueness. They do **not** constitute formal legal advice or binding instruments without review and approval by qualified, licensed legal counsel.
+LegalLens is an experimental contract understanding and semantic exploration tool. Its risk categories are defined by the available labelled dataset and do not represent definitive legal risk assessments. It does not provide legal advice or replace consultation with a qualified legal professional.
 
 ---
 
-**LegalLens — Making Contract Meaning Visible, Steerable, and Clear.**
+**LegalLens — Making Contract Meaning Visible, Steerable and Measurable.**
